@@ -1011,6 +1011,36 @@ mark.hl-mark {
   flex-direction: column;
 }
 
+/* 跨區班別的清爽小分組分隔條（方案 A） */
+.stop-area-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.stop-area-divider:first-child {
+  margin-top: 4px;
+}
+
+.stop-area-divider span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.stop-area-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
 .shift-stop-row {
   display: flex;
   align-items: center;
@@ -1451,39 +1481,62 @@ mark.hl-mark {
 
 .visual-stop-row {
   display: grid;
-  grid-template-columns: 22px 1fr 150px auto;
-  align-items: center;
+  grid-template-columns: 24px 1fr 185px auto;
+  align-items: start;
   gap: 8px;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 7px 9px;
+  padding: 8px 9px 7px;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 
 .visual-stop-row.dragging {
-  opacity: 0.45;
+  opacity: 0.4;
   border-style: dashed;
 }
 
+.visual-stop-row.drag-over {
+  border-color: var(--primary);
+  box-shadow: 0 -2px 0 0 var(--primary);
+}
+
 .drag-handle {
-  cursor: grab;
+  width: 24px;
+  height: 32px;
+  border-radius: 6px;
   color: #94a3b8;
+  font-size: 14px;
   font-weight: 700;
-  text-align: center;
+  letter-spacing: -1px;
+  cursor: grab;
+  display: grid;
+  place-items: center;
   user-select: none;
+  transition: background 0.14s, color 0.14s;
+}
+
+.drag-handle:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
 }
 
 .stop-name-wrap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
 .stop-name-input {
-  border: 1px solid transparent;
-  border-radius: 5px;
-  padding: 2px 5px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 8px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -1492,23 +1545,39 @@ mark.hl-mark {
   width: 100%;
 }
 
-.stop-name-input:hover, .stop-name-input:focus {
+.stop-name-input:hover {
   border-color: var(--border-strong);
+}
+
+.stop-name-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
   outline: none;
 }
 
-.stop-match-ok { font-size: 11px; color: var(--emerald); padding-left: 5px; }
-.stop-match-err { font-size: 11px; color: var(--rose); font-weight: 600; padding-left: 5px; }
+.stop-match-ok { font-size: 11px; color: var(--emerald); padding-left: 4px; line-height: 1.2; }
+.stop-match-err { font-size: 11px; color: var(--rose); font-weight: 600; padding-left: 4px; line-height: 1.2; }
 
 .stop-note-input {
+  height: 32px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 5px 7px;
+  padding: 0 8px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   background: #fff;
   color: var(--text-main);
   width: 100%;
+}
+
+.stop-note-input:hover {
+  border-color: var(--border-strong);
+}
+
+.stop-note-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+  outline: none;
 }
 
 .stop-row-btns {
@@ -1517,19 +1586,23 @@ mark.hl-mark {
 }
 
 .stop-row-btns button {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: #fff;
-  color: var(--text-sub);
+  color: var(--text-muted);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12.5px;
+  display: grid;
+  place-items: center;
+  transition: all 0.14s;
 }
 
 .stop-row-btns button:hover {
-  background: #f1f5f9;
-  color: var(--text-main);
+  background: var(--rose-soft);
+  border-color: var(--rose-border);
+  color: var(--rose);
 }
 
 .text-editor textarea {

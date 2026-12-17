@@ -1115,14 +1115,15 @@
       const items = Array.isArray(s.parsedItems) ? s.parsedItems : [];
       const areas = Array.isArray(s.areasSummary) ? s.areasSummary : [];
       const multiArea = areas.length > 1;
-      const headerAreaChip = areas.length === 1
-        ? '<span class="header-chip">📍 ' + escapeHtml(areas[0]) + '</span>'
-        : '';
+      const headerAreaChip = areas.map(function (a) {
+        return '<span class="header-chip">📍 ' + escapeHtml(a) + '</span>';
+      }).join('');
 
       const handoverHtml = s.note
         ? '<div class="shift-handover">📌 ' + highlightText(s.note, q) + '</div>'
         : '';
 
+      let lastAreaName = '';
       const stopsHtml = items.map(function (item) {
         const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
         const noteTag = item.note ? '<span class="inline-note">' + highlightText(item.note, q) + '</span>' : '';
@@ -1137,16 +1138,19 @@
         }
 
         const r = item.matchedRoads[0];
+        let dividerHtml = '';
+        if (multiArea && r.zoneName && r.zoneName !== lastAreaName) {
+          lastAreaName = r.zoneName;
+          dividerHtml = '<div class="stop-area-divider"><span>📍 ' + escapeHtml(r.zoneName) + '</span></div>';
+        }
+
         const codesHtml = item.matchedRoads.map(function (mr) {
           return '<button type="button" class="code-pill code-pill-sm" data-copy-code="' + escapeHtml(mr.code) + '" title="點擊複製路段代號">' +
             highlightText(mr.code, q) + '<span class="copy-icon">⧉</span></button>';
         }).join('');
 
-        const areaTag = multiArea
-          ? '<span class="area-badge area-badge-green">' + escapeHtml(r.zoneName) + '</span>'
-          : '';
-
         return (
+          dividerHtml +
           '<div class="shift-stop-row ' + (isHl ? 'highlight-stop' : '') + '">' +
             '<div class="stop-left">' +
               '<div class="stop-name-line">' +
@@ -1157,7 +1161,6 @@
             '<div class="stop-right">' +
               '<span class="veh-badge ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
               codesHtml +
-              areaTag +
             '</div>' +
           '</div>'
         );
@@ -1178,10 +1181,7 @@
               '<span class="header-chip">' + items.length + ' 路段</span>' +
               headerAreaChip +
             '</div>' +
-            '<div class="shift-card-header-right">' +
-              '<button type="button" class="btn-header-copy" data-copy-shift="' + escapeHtml(s.id) + '" title="複製此班別完整路線文字">📋 複製</button>' +
-              '<span class="day-badge ' + dayClass(s.dayType) + '">' + escapeHtml(s.dayType) + '</span>' +
-            '</div>' +
+            '<span class="day-badge ' + dayClass(s.dayType) + '">' + escapeHtml(s.dayType) + '</span>' +
           '</div>' +
           handoverHtml +
           '<div class="shift-stops-list">' + (stopsHtml || '<div style="padding:18px 0;color:#94a3b8;text-align:center;">尚無路段</div>') + '</div>' +
@@ -1471,17 +1471,15 @@
         : '<span class="stop-match-err">⚠ 未配對到總表代號</span>';
 
       return (
-        '<div class="visual-stop-row" draggable="true" data-stop-idx="' + idx + '">' +
-          '<span class="drag-handle" title="拖拉排序">⋮⋮</span>' +
+        '<div class="visual-stop-row" data-stop-idx="' + idx + '">' +
+          '<span class="drag-handle" title="按住拖拉調整順序">⋮⋮</span>' +
           '<div class="stop-name-wrap">' +
             '<input type="text" class="stop-name-input" data-stop-name-idx="' + idx + '" value="' + escapeHtml(st.name) + '" />' +
             stHtml +
           '</div>' +
           '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="單站備註（選填）" />' +
           '<div class="stop-row-btns">' +
-            '<button type="button" data-move-up="' + idx + '" title="上移"' + (idx === 0 ? ' disabled' : '') + '>↑</button>' +
-            '<button type="button" data-move-down="' + idx + '" title="下移"' + (idx === state.visualStops.length - 1 ? ' disabled' : '') + '>↓</button>' +
-            '<button type="button" data-remove-stop="' + idx + '" title="移除">✕</button>' +
+            '<button type="button" data-remove-stop="' + idx + '" title="移除此路段">✕</button>' +
           '</div>' +
         '</div>'
       );
@@ -2082,23 +2080,57 @@
       const rm = e.target.closest('[data-remove-stop]');
       if (rm) { state.visualStops.splice(Number(rm.dataset.removeStop), 1); renderVisualStops(); }
     });
+    // 只有按住左側序號圓標 (.drag-handle) 時才暫時開啟拖拉，避免反白輸入框文字時誤觸拖拉
+    vList.addEventListener('mousedown', function (e) {
+      const handle = e.target.closest('.drag-handle');
+      const row = e.target.closest('.visual-stop-row');
+      if (row) row.setAttribute('draggable', handle ? 'true' : 'false');
+    });
+    vList.addEventListener('mouseup', function () {
+      vList.querySelectorAll('.visual-stop-row[draggable="true"]').forEach(function (r) {
+        r.setAttribute('draggable', 'false');
+      });
+    });
     vList.addEventListener('dragstart', function (e) {
       const r = e.target.closest('.visual-stop-row');
-      if (!r) return;
+      if (!r || r.getAttribute('draggable') !== 'true') {
+        e.preventDefault();
+        return;
+      }
       state.dragIndex = Number(r.dataset.stopIdx);
       r.classList.add('dragging');
     });
     vList.addEventListener('dragend', function (e) {
       const r = e.target.closest('.visual-stop-row');
-      if (r) r.classList.remove('dragging');
+      if (r) {
+        r.classList.remove('dragging');
+        r.setAttribute('draggable', 'false');
+      }
+      vList.querySelectorAll('.drag-over').forEach(function (el) { el.classList.remove('drag-over'); });
       state.dragIndex = null;
     });
-    vList.addEventListener('dragover', function (e) { e.preventDefault(); });
+    vList.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      const targetRow = e.target.closest('.visual-stop-row');
+      vList.querySelectorAll('.drag-over').forEach(function (el) {
+        if (el !== targetRow) el.classList.remove('drag-over');
+      });
+      if (targetRow && Number(targetRow.dataset.stopIdx) !== state.dragIndex) {
+        targetRow.classList.add('drag-over');
+      }
+    });
+    vList.addEventListener('dragleave', function (e) {
+      const targetRow = e.target.closest('.visual-stop-row');
+      if (targetRow && !targetRow.contains(e.relatedTarget)) {
+        targetRow.classList.remove('drag-over');
+      }
+    });
     vList.addEventListener('drop', function (e) {
       e.preventDefault();
-      const r = e.target.closest('.visual-stop-row');
-      if (!r || state.dragIndex == null) return;
-      const to = Number(r.dataset.stopIdx);
+      vList.querySelectorAll('.drag-over').forEach(function (el) { el.classList.remove('drag-over'); });
+      const targetRow = e.target.closest('.visual-stop-row');
+      if (!targetRow || state.dragIndex == null) return;
+      const to = Number(targetRow.dataset.stopIdx);
       if (to === state.dragIndex) return;
       const m = state.visualStops.splice(state.dragIndex, 1)[0];
       state.visualStops.splice(to, 0, m);
