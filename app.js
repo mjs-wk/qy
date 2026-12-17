@@ -52,9 +52,9 @@
     const paramKey = (hashKey || qp.get('key') || '').trim();
 
     const cfg = {
-      spreadsheetId: (saved.spreadsheetId || fileCfg.spreadsheetId || '').trim(),
       gasWebAppUrl: (paramGas || saved.gasWebAppUrl || fileCfg.gasWebAppUrl || '').trim(),
       apiKey: (paramKey || saved.apiKey || fileCfg.apiKey || '').trim(),
+      operator: (saved.operator || '').trim(),
       roadsSheetName: (saved.roadsSheetName || fileCfg.roadsSheetName || '路段總表').trim(),
       shiftsSheetName: (saved.shiftsSheetName || fileCfg.shiftsSheetName || '班別路線').trim()
     };
@@ -71,7 +71,6 @@
   function saveConfig(cfg) {
     safeSet(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
     state.config = cfg;
-    updateSheetLink();
   }
 
   // =========================================================================
@@ -122,6 +121,10 @@
     editingRoadShiftCount: 0,
     editingRoadSnapshot: null,
     editingShiftSnapshot: null,
+
+    // 異動紀錄暫存
+    logs: [],
+    logsFilter: 'all',
 
     // 刪除確認
     confirmCallback: null
@@ -412,6 +415,7 @@
   function setAuthenticatedNavVisible(visible) {
     document.getElementById('modeTabsNav').classList.toggle('hidden', !visible);
     document.getElementById('btnToggleEdit').classList.toggle('hidden', !visible);
+    document.getElementById('btnOpenLogs').classList.toggle('hidden', !visible);
   }
 
   function showLoginGate(errorMessage) {
@@ -628,11 +632,6 @@
         connectRealtimeStream(data.realtimeUrl);
       }
 
-      if (data.spreadsheetId) {
-        state.config.spreadsheetId = data.spreadsheetId;
-        saveConfig(state.config);
-      }
-
       persistCache();
       setAuthenticatedNavVisible(true);
       setSyncStatus('online', (state.sseConnected ? '即時同步 · ' : '試算表已同步 · ') + formatTime(state.updatedAt));
@@ -683,6 +682,7 @@
       action: action,
       roadsSheet: state.config.roadsSheetName || '路段總表',
       shiftsSheet: state.config.shiftsSheetName || '班別路線',
+      operator: state.config.operator || '',
       key: state.config.apiKey || ''
     };
     if (typeof payloadOrId === 'string') body.id = payloadOrId;
@@ -1581,8 +1581,66 @@
   }
 
   // =========================================================================
-  // 10. 刪除確認與設定彈窗
+  // 10. 刪除確認、異動紀錄與設定彈窗
   // =========================================================================
+  function openLogsModal() {
+    document.getElementById('logsModalBackdrop').classList.remove('hidden');
+    loadLogs();
+  }
+
+  function closeLogsModal() {
+    document.getElementById('logsModalBackdrop').classList.add('hidden');
+  }
+
+  async function loadLogs() {
+    const listEl = document.getElementById('logsList');
+    if (!state.config.gasWebAppUrl) return;
+    listEl.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b;">正在讀取最近異動紀錄...</div>';
+    try {
+      const res = await fetch(buildGasGetUrl('getLogs') + '&limit=80', { method: 'GET', redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '讀取失敗');
+      if (!data.logsSupported) {
+        listEl.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b;">後端尚未更新支援異動紀錄，請先將新版 <code>Code.gs</code> 更新部署至 Apps Script。</div>';
+        return;
+      }
+      state.logs = Array.isArray(data.logs) ? data.logs : [];
+      renderLogs();
+    } catch (err) {
+      listEl.innerHTML = '<div style="text-align:center; padding:32px; color:#be123c;">讀取失敗：' + escapeHtml(err.message || err) + '</div>';
+    }
+  }
+
+  function renderLogs() {
+    const listEl = document.getElementById('logsList');
+    const filtered = state.logsFilter === 'all'
+      ? state.logs
+      : state.logs.filter(function (l) { return l.op === state.logsFilter; });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center; padding:36px; color:#64748b;">目前尚無符合條件的異動紀錄。</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (l) {
+      const opCls = l.op === '新增' ? 'log-op-add' : (l.op === '刪除' ? 'log-op-del' : 'log-op-edit');
+      return (
+        '<div class="log-item">' +
+          '<div class="log-item-head">' +
+            '<div class="log-item-left">' +
+              '<span class="log-op-pill ' + opCls + '">' + escapeHtml(l.op) + '</span>' +
+              '<span class="log-kind">' + escapeHtml(l.kind) + '</span>' +
+              '<span class="log-target">' + escapeHtml(l.target) + '</span>' +
+            '</div>' +
+            '<span class="log-meta">' + escapeHtml(l.operator) + ' · ' + escapeHtml(l.time) + '</span>' +
+          '</div>' +
+          (l.detail ? '<div class="log-detail">' + escapeHtml(l.detail) + '</div>' : '') +
+        '</div>'
+      );
+    }).join('');
+  }
+
   function openConfirm(title, msg, cb) {
     document.getElementById('confirmModalTitle').textContent = title;
     document.getElementById('confirmModalMsg').textContent = msg;
@@ -1596,7 +1654,7 @@
 
   function openSettingsModal() {
     document.getElementById('cfgGasUrl').value = state.config.gasWebAppUrl || '';
-    document.getElementById('cfgSpreadsheetId').value = state.config.spreadsheetId || '';
+    document.getElementById('cfgOperator').value = state.config.operator || '';
     document.getElementById('cfgApiKey').value = state.config.apiKey || '';
     document.getElementById('settingsTestResult').classList.add('hidden');
     document.getElementById('settingsModalBackdrop').classList.remove('hidden');
@@ -1632,10 +1690,6 @@
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || '驗證失敗');
 
-      if (data.spreadsheetId) {
-        testCfg.spreadsheetId = data.spreadsheetId;
-        saveConfig(testCfg);
-      }
       await apiFetchAll(false);
     } catch (err) {
       errEl.className = 'test-result err';
@@ -1655,7 +1709,7 @@
     state.versionApiSupported = false;
     safeRemove(STORAGE_KEYS.CONFIG);
     safeRemove(STORAGE_KEYS.CACHE);
-    state.config = { spreadsheetId: '', gasWebAppUrl: '', apiKey: '', roadsSheetName: '路段總表', shiftsSheetName: '班別路線' };
+    state.config = { gasWebAppUrl: '', apiKey: '', operator: '', roadsSheetName: '路段總表', shiftsSheetName: '班別路線' };
     state.roads = [];
     state.shifts = [];
     state.editMode = false;
@@ -1664,7 +1718,6 @@
     document.getElementById('editToggleLabel').textContent = '編輯資料';
     document.getElementById('tabRoadCount').textContent = '0';
     document.getElementById('tabShiftCount').textContent = '0';
-    updateSheetLink();
     closeSettingsModal();
     showLoginGate('');
     showToast('已登出並清除此電腦的連線設定與快取', 'success');
@@ -1687,7 +1740,7 @@
   async function handleSaveSettings() {
     const newCfg = Object.assign({}, state.config, {
       gasWebAppUrl: document.getElementById('cfgGasUrl').value.trim(),
-      spreadsheetId: document.getElementById('cfgSpreadsheetId').value.trim(),
+      operator: document.getElementById('cfgOperator').value.trim(),
       apiKey: document.getElementById('cfgApiKey').value.trim()
     });
     const resEl = document.getElementById('settingsTestResult');
@@ -1721,6 +1774,18 @@
     document.getElementById('btnRetrySync').addEventListener('click', function () { apiFetchAll(false); });
     document.getElementById('btnToggleEdit').addEventListener('click', function () { setEditMode(!state.editMode); });
     document.getElementById('btnExitEdit').addEventListener('click', function () { setEditMode(false); });
+    document.getElementById('btnOpenLogs').addEventListener('click', openLogsModal);
+    document.getElementById('btnCloseLogsModal').addEventListener('click', closeLogsModal);
+    document.getElementById('logsModalBackdrop').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeLogsModal(); });
+    document.getElementById('btnRefreshLogs').addEventListener('click', loadLogs);
+    document.getElementById('logsOpFilter').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-val]');
+      if (!b) return;
+      state.logsFilter = b.dataset.val;
+      document.querySelectorAll('#logsOpFilter .seg-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+      renderLogs();
+    });
+
     document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
     document.getElementById('loginConnectForm').addEventListener('submit', handleLoginSubmit);
     document.getElementById('btnLogoutDevice').addEventListener('click', handleLogoutDevice);
@@ -2182,6 +2247,7 @@
         closeRoadDrawer();
         closeShiftDrawer();
         closeSettingsModal();
+        closeLogsModal();
         closeConfirm();
         pickerDd.classList.add('hidden');
         return;
@@ -2197,7 +2263,6 @@
   // 12. 啟動
   // =========================================================================
   function init() {
-    updateSheetLink();
     bindEvents();
     if (!state.config.gasWebAppUrl) {
       apiFetchAll(false);

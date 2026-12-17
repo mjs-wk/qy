@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261218b" />
+  <link rel="stylesheet" href="./styles.css?v=20261218c" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -39,13 +39,13 @@
           </button>
         </nav>
 
-        <!-- 右側工具（編輯預設隱藏，按了才開啟防誤觸） -->
+        <!-- 右側工具（編輯預設隱藏；異動紀錄收在低調小圖示內） -->
         <div class="topbar-actions">
           <button type="button" class="btn-edit-toggle" id="btnToggleEdit">
             <span id="editToggleIcon">✏️</span>
             <span id="editToggleLabel">編輯資料</span>
           </button>
-          <a class="btn-icon-link" id="openSheetLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟 Google 試算表">📊</a>
+          <button type="button" class="btn-icon-link" id="btnOpenLogs" title="查看最近異動紀錄">🕒</button>
           <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定">⚙️</button>
         </div>
       </div>
@@ -411,8 +411,8 @@
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="cfgSpreadsheetId">試算表 ID</label>
-            <input type="text" id="cfgSpreadsheetId" />
+            <label for="cfgOperator">操作人名稱（選填，寫入異動紀錄用）</label>
+            <input type="text" id="cfgOperator" placeholder="例如：Miles、小王（留空記為網頁端）" />
           </div>
           <div class="form-group">
             <label for="cfgApiKey">內部口令（選填）</label>
@@ -428,6 +428,31 @@
         </div>
         <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。請僅在公司內部私下傳送。</small>
         <div class="test-result hidden" id="settingsTestResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 異動紀錄彈窗（點右上角 🕒 才載入，零干擾主查詢畫面） -->
+  <div class="modal-backdrop hidden" id="logsModalBackdrop">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="logsModalTitle">🕒 最近異動紀錄</h3>
+          <span class="drawer-sub">自動記錄網頁端的新增、修改與刪除（保留最新 300 筆）</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseLogsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body logs-modal-body">
+        <div class="logs-toolbar">
+          <div class="segmented segmented-xs" id="logsOpFilter">
+            <button type="button" class="seg-btn active" data-val="all">全部</button>
+            <button type="button" class="seg-btn" data-val="新增">新增</button>
+            <button type="button" class="seg-btn" data-val="修改">修改</button>
+            <button type="button" class="seg-btn" data-val="刪除">刪除</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnRefreshLogs">↻ 重新整理</button>
+        </div>
+        <div class="logs-list" id="logsList"></div>
       </div>
     </div>
   </div>
@@ -455,7 +480,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261218b"></script>
-  <script src="./app.js?v=20261218b"></script>
+  <script src="./config.js?v=20261218c"></script>
+  <script src="./app.js?v=20261218c"></script>
 </body>
 </html>

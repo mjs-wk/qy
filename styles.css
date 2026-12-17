@@ -1308,6 +1308,92 @@ mark.hl-mark {
 }
 
 .modal-sm { width: 400px; }
+.modal-lg { width: 680px; max-height: 84vh; }
+
+/* 異動紀錄清單 */
+.logs-modal-body {
+  gap: 12px;
+  max-height: 70vh;
+}
+
+.logs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.logs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.log-item {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.log-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.log-item-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.log-op-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 99px;
+}
+
+.log-op-add { background: var(--emerald-soft); color: #065f46; border: 1px solid #a7f3d0; }
+.log-op-edit { background: var(--primary-soft); color: #1e40af; border: 1px solid var(--primary-border); }
+.log-op-del { background: var(--rose-soft); color: #be123c; border: 1px solid var(--rose-border); }
+
+.log-kind {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: #fff;
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.log-target {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.log-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-detail {
+  font-size: 12.5px;
+  color: var(--text-sub);
+  word-break: break-all;
+}
 
 .form-row-2 {
   display: grid;
