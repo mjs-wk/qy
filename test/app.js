@@ -1345,7 +1345,7 @@
       '</div>' +
       (s.note ? '<div class="detail-note">' + icon('info') + '<div>' + escapeHtml(s.note) + '</div></div>' : '') +
       '<div class="detail-section-title">路線順序</div>' +
-      '<div class="stop-list">' + (stopsHtml || '<div class="no-shift-hint">尚無路段</div>') + '</div>' +
+      '<div class="stop-list route-' + dayClass(s.dayType) + '">' + (stopsHtml || '<div class="no-shift-hint">尚無路段</div>') + '</div>' +
       edit
     );
   }
