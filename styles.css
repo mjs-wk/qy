@@ -2715,3 +2715,14 @@ mark.hl-mark {
     font-size: 16px; /* 避免 iPhone 點輸入框時自動放大 */
   }
 }
+
+/* 路線停靠站與列表裡的車種只用文字顏色，不加底色 */
+.row-meta .veh-text,
+.stop-body .veh-text {
+  background: none;
+  padding: 0;
+}
+
+.stop-body > * {
+  align-self: flex-start;
+}
