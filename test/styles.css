@@ -3608,6 +3608,15 @@ textarea {
   }
 }
 
+.detail-facts .veh-text {
+  background: none;
+  padding: 0;
+}
+
+.row-count {
+  font-family: inherit;
+}
+
 .test-tag {
   display: inline-block;
   margin-left: 6px;
