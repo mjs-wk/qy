@@ -3607,3 +3607,12 @@ textarea {
     font-size: 23px;
   }
 }
+
+.detail-facts .veh-text {
+  background: none;
+  padding: 0;
+}
+
+.row-count {
+  font-family: inherit;
+}
