@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>【測試版】路段與班別查詢系統</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=20261218d" />
+</head>
+<body>
+  <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
+  <div class="sticky-chrome">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+              <line x1="9" y1="3" x2="9" y2="18"></line>
+              <line x1="15" y1="6" x2="15" y2="21"></line>
+            </svg>
+          </div>
+          <div class="brand-info">
+            <h1>路段與班別查詢 <span class="test-tag">測試版</span></h1>
+            <div class="sync-pill" id="syncPill" title="點擊重新同步 Google 試算表">
+              <span class="sync-dot" id="syncDot"></span>
+              <span id="syncText">正在連線 Google 試算表...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 核心兩分頁切換（登入後顯示） -->
+        <nav class="mode-tabs" id="modeTabsNav" aria-label="查詢模式">
+          <button type="button" class="mode-tab active" data-tab="roads">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
+          </button>
+          <button type="button" class="mode-tab" data-tab="shifts">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> 班別路線 <span class="tab-count" id="tabShiftCount">0</span>
+          </button>
+        </nav>
+
+        <!-- 右側工具（編輯預設隱藏；異動紀錄收在低調小圖示內） -->
+        <div class="topbar-actions">
+          <button type="button" class="btn-edit-toggle" id="btnToggleEdit">
+            <span id="editToggleIcon" class="ico-wrap"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+            <span id="editToggleLabel">編輯資料</span>
+          </button>
+          <button type="button" class="btn-icon-link" id="btnOpenLogs" title="查看最近異動紀錄" aria-label="查看最近異動紀錄"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></button>
+          <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定" aria-label="雲端連線設定"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 編輯模式工具條（預設隱藏，點「編輯資料」後吸頂顯示） -->
+    <div class="edit-bar hidden" id="editBar">
+      <div class="edit-bar-inner">
+        <div class="edit-bar-msg">
+          <strong>✏️ 編輯模式中</strong>
+          <span>新增、修改或刪除會<strong>即時自動寫入 Google 試算表</strong>。</span>
+        </div>
+        <div class="edit-bar-actions">
+          <button type="button" class="btn btn-emerald btn-sm" id="btnAddRoad">＋ 新增路段</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btnAddShift">＋ 新增班別</button>
+          <button type="button" class="btn btn-dark btn-sm hidden" id="btnExitEdit">✓ 完成編輯</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 連線錯誤提示條 -->
+  <div class="alert-bar hidden" id="errorBar">
+    <div class="alert-bar-inner">
+      <span id="errorBarText"></span>
+      <button type="button" class="btn btn-secondary btn-xs" id="btnRetrySync">重試同步</button>
+    </div>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="container">
+    <!-- 初次載入中 -->
+    <div class="loading-box hidden" id="loadingBox">
+      <div class="spinner"></div>
+      <p>正在從 Google 試算表載入最新資料...</p>
+    </div>
+
+    <!-- 內部連線登入畫面（首次開啟或登出後顯示，公開程式碼內零敏感資訊） -->
+    <div class="setup-card hidden" id="emptySetupBox">
+      <div class="setup-icon">🔒</div>
+      <h2>內部連線登入</h2>
+      <p>本網頁程式碼內不存放任何公司資料與試算表網址。請輸入管理員提供的連線網址與內部口令，<strong>此電腦只需驗證一次</strong>即可記憶使用。</p>
+      <form id="loginConnectForm" class="login-form">
+        <div class="form-group">
+          <label for="loginGasUrl">雲端連線網址（GAS <code>/exec</code>）<span class="req">*</span></label>
+          <input type="url" id="loginGasUrl" placeholder="https://script.google.com/macros/s/.../exec" required />
+        </div>
+        <div class="form-group">
+          <label for="loginApiKey">公司內部口令（若 GAS 有設定 <code>API_KEY</code>）</label>
+          <input type="password" id="loginApiKey" placeholder="輸入公司內部口令（未設定可留空）" autocomplete="current-password" />
+        </div>
+        <div class="test-result hidden" id="loginErrorMsg"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnLoginConnect">🔓 驗證並連線至 Google 試算表</button>
+      </form>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 分頁 1：🔍 路段查詢（主角功能） -->
+    <!-- ================================================================ -->
+    <section id="panel-roads">
+      <!-- 大搜尋框 -->
+      <div class="hero-search-wrap">
+        <div class="hero-search">
+          <span class="search-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input
+            type="text"
+            id="roadSearchInput"
+            placeholder="輸入路段代號（如 4055Z00）、路名（寧波西街）、班別（A1++）或地區..."
+            autocomplete="off"
+          />
+          <button type="button" class="clear-btn hidden" id="btnClearRoadSearch" aria-label="清除搜尋">✕</button>
+        </div>
+        <button type="button" class="filter-toggle" id="btnToggleRoadFilters" aria-expanded="false" aria-controls="roadFilterPanel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span>篩選</span><span class="filter-badge hidden">0</span></button>
+      </div>
+
+      <!-- 簡潔篩選區（地區自動換行不截斷 + 車種 + 日別含週日） -->
+      <div class="filter-panel collapsible" id="roadFilterPanel">
+        <div class="zone-row" id="roadZoneChips"></div>
+        <div class="filter-row-bottom">
+          <div class="segmented" id="roadVehicleFilter" aria-label="車種篩選">
+            <button type="button" class="seg-btn active" data-val="all">全部車種</button>
+            <button type="button" class="seg-btn" data-val="汽車">🚗 汽車</button>
+            <button type="button" class="seg-btn" data-val="機車">🛵 機車</button>
+            <button type="button" class="seg-btn" data-val="大車">🚌 大車</button>
+            <button type="button" class="seg-btn" data-val="汽機車共用">🔀 共用</button>
+          </div>
+          <div class="segmented" id="roadDayFilter" aria-label="日別篩選">
+            <button type="button" class="seg-btn active" data-val="all">全部日別</button>
+            <button type="button" class="seg-btn" data-val="weekday">平日</button>
+            <button type="button" class="seg-btn" data-val="saturday">週六</button>
+            <button type="button" class="seg-btn" data-val="sunday">週日</button>
+          </div>
+          <div class="result-summary">
+            <span id="roadCountText">共 0 筆路段</span>
+            <button type="button" class="link-btn hidden" id="btnResetRoadFilters">重設篩選</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 若搜尋關鍵字剛好符合某班別，提供一鍵查看整條班別路線的捷徑 -->
+      <div class="shift-shortcut-bar hidden" id="shiftShortcutBar"></div>
+
+      <!-- 清爽待搜畫面（預設未輸入條件時顯示，避免一進來鋪滿一堆路段卡片） -->
+      <div class="idle-search-panel hidden" id="roadIdlePanel">
+        <div class="idle-main">
+          <div class="idle-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+          <h2>直接輸入代號、路名或班別即可查詢</h2>
+          <p>例如輸入 <code>4055Z00</code>、<code>開封街</code>、<code>A1++</code>，或點上方任一地區／車種／日別即時篩選。</p>
+        </div>
+
+        <div class="recent-section hidden" id="recentSection">
+          <div class="recent-head">
+            <span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg> 最近查詢</span>
+            <button type="button" class="link-btn" id="btnClearRecent">清除紀錄</button>
+          </div>
+          <div class="recent-chips" id="recentChips"></div>
+        </div>
+
+        <div class="idle-quick-section" id="idleExamplesSection">
+          <span class="idle-quick-label">試試搜尋：</span>
+          <button type="button" class="quick-try-chip" data-try-query="4055Z00">4055Z00</button>
+          <button type="button" class="quick-try-chip" data-try-query="開封街">開封街</button>
+          <button type="button" class="quick-try-chip" data-try-query="A1++">A1++</button>
+          <button type="button" class="quick-try-chip" data-try-query="機車">機車</button>
+        </div>
+
+        <div class="idle-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnBrowseAllRoads"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> 展開瀏覽全部路段</button>
+        </div>
+      </div>
+
+      <!-- 查詢結果卡片列表 -->
+      <div class="roads-grid" id="roadsGrid"></div>
+
+      <div class="load-more-wrap hidden" id="roadsLoadMoreWrap">
+        <button type="button" class="btn btn-secondary" id="btnLoadMoreRoads">顯示更多路段</button>
+        <button type="button" class="btn btn-ghost" id="btnShowAllRoads">顯示全部</button>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 分頁 2：📋 班別路線 -->
+    <!-- ================================================================ -->
+    <section id="panel-shifts" class="hidden">
+      <div class="hero-search-wrap">
+        <div class="hero-search">
+          <span class="search-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input
+            type="text"
+            id="shiftSearchInput"
+            placeholder="搜尋班別代號（如 A1++、週六 A1、週日...）、路名或備註..."
+            autocomplete="off"
+          />
+          <button type="button" class="clear-btn hidden" id="btnClearShiftSearch" aria-label="清除搜尋">✕</button>
+        </div>
+        <button type="button" class="filter-toggle" id="btnToggleShiftFilters" aria-expanded="false" aria-controls="shiftFilterPanel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span>篩選</span><span class="filter-badge hidden">0</span></button>
+      </div>
+
+      <!-- 從路段點擊跳過來的聚焦提示條 -->
+      <div class="focus-shift-bar hidden" id="focusShiftBar">
+        <span id="focusShiftText"></span>
+        <div class="focus-shift-btns">
+          <button type="button" class="btn btn-secondary btn-xs" id="btnClearFocusShift">顯示全部班別</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnBackToRoads">← 回路段查詢</button>
+        </div>
+      </div>
+
+      <div class="filter-panel collapsible" id="shiftFilterPanel">
+        <div class="filter-row-bottom">
+          <div class="segmented" id="shiftGroupFilter" aria-label="區組篩選">
+            <button type="button" class="seg-btn active" data-val="all">全部區組</button>
+            <button type="button" class="seg-btn" data-val="A">A區</button>
+            <button type="button" class="seg-btn" data-val="B">B區</button>
+            <button type="button" class="seg-btn" data-val="C">C區</button>
+            <button type="button" class="seg-btn" data-val="D">D區</button>
+            <button type="button" class="seg-btn" data-val="E">E區</button>
+          </div>
+          <div class="segmented" id="shiftDayFilter" aria-label="日別篩選">
+            <button type="button" class="seg-btn active" data-val="all">全部日別</button>
+            <button type="button" class="seg-btn" data-val="weekday">平日</button>
+            <button type="button" class="seg-btn" data-val="saturday">週六</button>
+            <button type="button" class="seg-btn" data-val="sunday">週日</button>
+          </div>
+          <div class="result-summary">
+            <span id="shiftCountText">共 0 個班別</span>
+            <button type="button" class="link-btn hidden" id="btnResetShiftFilters">重設篩選</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="shifts-grid" id="shiftsGrid"></div>
+    </section>
+  </main>
+
+  <!-- ================================================================== -->
+  <!-- 抽屜：新增 / 編輯路段（直接選地區，免填區域代號） -->
+  <!-- ================================================================== -->
+  <div class="drawer-backdrop hidden" id="roadDrawerBackdrop">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="roadDrawerTitle">
+      <div class="drawer-header">
+        <div>
+          <h3 id="roadDrawerTitle">新增路段</h3>
+          <span class="drawer-sub">儲存後即時寫入 Google 試算表</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseRoadDrawer" aria-label="關閉">✕</button>
+      </div>
+      <form id="roadForm" class="drawer-body">
+        <input type="hidden" id="roadFormId" />
+
+        <div class="form-group">
+          <label for="rfZoneSelect">所屬地區 <span class="req">*</span></label>
+          <select id="rfZoneSelect" required></select>
+          <small class="help-text">直接選擇地區即可，系統會自動帶入對應的區域代號。</small>
+        </div>
+
+        <!-- 只有選擇「新增其他地區」時才出現 -->
+        <div class="form-row-2 hidden" id="customZoneFields">
+          <div class="form-group">
+            <label for="rfCustomZoneName">新地區名稱 <span class="req">*</span></label>
+            <input type="text" id="rfCustomZoneName" placeholder="例如：中正地區" />
+          </div>
+          <div class="form-group">
+            <label for="rfCustomZoneCode">區域代號（選填）</label>
+            <input type="text" id="rfCustomZoneCode" placeholder="例如：0B100" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="rfCode">路段代號 <span class="req">*</span></label>
+            <input type="text" id="rfCode" class="mono-input" placeholder="例如：4055Z00" required />
+          </div>
+          <div class="form-group">
+            <label for="rfVehicle">車種 <span class="req">*</span></label>
+            <select id="rfVehicle">
+              <option value="汽車">🚗 汽車</option>
+              <option value="機車">🛵 機車</option>
+              <option value="大車">🚌 大車</option>
+              <option value="汽機車共用">🔀 汽機車共用</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 重複代號即時防呆提醒 -->
+        <div class="warn-callout hidden" id="rfDupCodeWarn"></div>
+
+        <div class="form-group">
+          <label for="rfName">路段名稱 <span class="req">*</span></label>
+          <input type="text" id="rfName" placeholder="例如：寧波西街Z" required />
+        </div>
+
+        <!-- 目前關聯班別顯示 & 改路名連動提醒 -->
+        <div class="info-callout hidden" id="rfLinkedShiftsBox"></div>
+        <div class="warn-callout hidden" id="rfRenameWarn"></div>
+
+        <div class="form-group">
+          <label for="rfNote">備註 / 注意事項（選填）</label>
+          <input type="text" id="rfNote" placeholder="例如：週六不收費、智慧柱不開單、汽車計次..." />
+          <div class="quick-chips">
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="週六不收費">＋ 週六不收費</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="週日收費">＋ 週日收費</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="智慧柱不開單">＋ 智慧柱不開單</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="不開立空車單">＋ 不開立空車單</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="汽車計次">＋ 汽車計次</button>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="btn btn-secondary" id="btnCancelRoadDrawer">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveRoad">💾 儲存到試算表</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- 抽屜：新增 / 編輯班別（支援平日 / 週六 / 週日） -->
+  <!-- ================================================================== -->
+  <div class="drawer-backdrop hidden" id="shiftDrawerBackdrop">
+    <div class="drawer drawer-wide" role="dialog" aria-modal="true" aria-labelledby="shiftDrawerTitle">
+      <div class="drawer-header">
+        <div>
+          <h3 id="shiftDrawerTitle">新增班別</h3>
+          <span class="drawer-sub">儲存後即時寫入 Google 試算表</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseShiftDrawer" aria-label="關閉">✕</button>
+      </div>
+      <form id="shiftForm" class="drawer-body">
+        <input type="hidden" id="shiftFormId" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="sfDayType">日別 <span class="req">*</span></label>
+            <select id="sfDayType">
+              <option value="平日">平日（一～五）</option>
+              <option value="週六">週六</option>
+              <option value="週日">週日（星期日）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sfName">班別代號 <span class="req">*</span></label>
+            <input type="text" id="sfName" placeholder="例如：A1++、週六 A1、週日 A1" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="sfNote">班別備註（選填）</label>
+          <input type="text" id="sfNote" placeholder="例如：交接或特殊收費提醒..." />
+        </div>
+
+        <div class="editor-mode-bar">
+          <label>包含路段</label>
+          <div class="segmented segmented-xs" id="shiftEditorModeTabs">
+            <button type="button" class="seg-btn active" data-mode="visual">✨ 搜尋點選路段</button>
+            <button type="button" class="seg-btn" data-mode="text">📝 文字編輯</button>
+          </div>
+        </div>
+
+        <!-- 視覺化點選 -->
+        <div id="shiftVisualEditor" class="visual-editor">
+          <div class="road-picker-wrap">
+            <input
+              type="text"
+              id="routeRoadPickerInput"
+              placeholder="🔎 搜尋路名或代號（如 4055Z00），點擊加入這個班別..."
+              autocomplete="off"
+            />
+            <div class="picker-dropdown hidden" id="routeRoadPickerDropdown"></div>
+          </div>
+          <div class="visual-stops-list" id="visualStopsList"></div>
+        </div>
+
+        <!-- 純文字貼上 -->
+        <div id="shiftTextEditor" class="text-editor hidden">
+          <textarea
+            id="sfRouteText"
+            rows="6"
+            placeholder="以 + 號或換行分隔路段，例如：&#10;寧波西街Z+湖口街+南昌路一段"
+          ></textarea>
+          <div class="live-preview-box">
+            <div class="live-preview-title">即時路段代號配對預覽</div>
+            <div class="live-preview-list" id="sfLivePreview"></div>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="btn btn-secondary" id="btnCancelShiftDrawer">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveShift">💾 儲存到試算表</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 雲端連線設定彈窗 -->
+  <div class="modal-backdrop hidden" id="settingsModalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle">⚙️ Google 試算表連線設定</h3>
+        <button type="button" class="close-btn" id="btnCloseSettingsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="cfgGasUrl">GAS 網頁應用程式網址（<code>/exec</code>）</label>
+          <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="cfgOperator">操作人名稱（選填，寫入異動紀錄用）</label>
+            <input type="text" id="cfgOperator" placeholder="例如：Miles、小王（留空記為網頁端）" />
+          </div>
+          <div class="form-group">
+            <label for="cfgApiKey">內部口令（選填）</label>
+            <input type="password" id="cfgApiKey" placeholder="未設定請留空" />
+          </div>
+        </div>
+        <div class="modal-actions modal-actions-split">
+          <button type="button" class="btn btn-danger-soft btn-sm" id="btnLogoutDevice">🚪 登出此電腦</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyInviteLink">🔗 複製同事快速連線連結</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings">儲存並連線</button>
+          </div>
+        </div>
+        <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。請僅在公司內部私下傳送。</small>
+        <div class="test-result hidden" id="settingsTestResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 異動紀錄彈窗（點右上角 🕒 才載入，零干擾主查詢畫面） -->
+  <div class="modal-backdrop hidden" id="logsModalBackdrop">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="logsModalTitle">🕒 最近異動紀錄</h3>
+          <span class="drawer-sub">自動記錄網頁端的新增、修改與刪除（保留最新 300 筆）</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseLogsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body logs-modal-body">
+        <div class="logs-toolbar">
+          <div class="segmented segmented-xs" id="logsOpFilter">
+            <button type="button" class="seg-btn active" data-val="all">全部</button>
+            <button type="button" class="seg-btn" data-val="新增">新增</button>
+            <button type="button" class="seg-btn" data-val="修改">修改</button>
+            <button type="button" class="seg-btn" data-val="刪除">刪除</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnRefreshLogs">↻ 重新整理</button>
+        </div>
+        <div class="logs-list" id="logsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刪除確認彈窗 -->
+  <div class="modal-backdrop hidden" id="confirmModalBackdrop">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">確認刪除</h3>
+        <button type="button" class="close-btn" id="btnCloseConfirmModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMsg"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelConfirm">取消</button>
+          <button type="button" class="btn btn-danger" id="btnDoConfirm">確認刪除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 回頂部懸浮按鈕 -->
+  <button type="button" class="back-to-top hidden" id="btnBackToTop" title="回到頂部" aria-label="回到頂部">↑</button>
+
+  <!-- Toast 通知 -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="./config.js?v=20261218d"></script>
+  <script src="./app.js?v=20261218d"></script>
+</body>
+</html>
