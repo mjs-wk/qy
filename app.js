@@ -203,6 +203,25 @@
     return '平日';
   }
 
+  // 統一 SVG 線條圖示（取代介面上的 emoji，與 logo 風格一致）
+  const ICON_PATHS = {
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+    pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>'
+  };
+  function icon(name, extraClass) {
+    return '<svg class="ico' + (extraClass ? ' ' + extraClass : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
+  }
+
+  function dayKeyOf(dayType) {
+    if (dayType === '週日') return 'sunday';
+    if (dayType === '週六') return 'saturday';
+    return 'weekday';
+  }
+
   function dayClass(dayType) {
     if (dayType === '週日') return 'sunday';
     if (dayType === '週六') return 'saturday';
@@ -826,7 +845,7 @@
     state.editMode = on;
     const btn = document.getElementById('btnToggleEdit');
     btn.classList.toggle('active', on);
-    document.getElementById('editToggleIcon').textContent = on ? '✓' : '✏️';
+    document.getElementById('editToggleIcon').innerHTML = on ? icon('check') : icon('pencil');
     document.getElementById('editToggleLabel').textContent = on ? '完成編輯' : '編輯資料';
     document.getElementById('editBar').classList.toggle('hidden', !on);
     renderRoads();
@@ -849,19 +868,68 @@
   // =========================================================================
   // 6. 分頁 1：路段查詢渲染
   // =========================================================================
+  // 地區計數跟著目前的搜尋字、車種、日別一起重算（不含地區本身的篩選），搜不到的地區顯示 0 並變灰
   function renderZoneChips() {
     const wrap = document.getElementById('roadZoneChips');
+    const ctx = getRoadQueryContext();
+    const counts = new Map();
+    let total = 0;
+    state.roads.forEach(function (r) {
+      if (!roadMatches(r, ctx, true)) return;
+      total++;
+      const zKey = r.zoneName || r.zoneCode || '未分類';
+      counts.set(zKey, (counts.get(zKey) || 0) + 1);
+    });
     const html = [
-      '<button type="button" class="zone-chip ' + (state.roadZone === 'all' ? 'active' : '') + '" data-zone="all">全部地區<span class="cnt">(' + state.roads.length + ')</span></button>'
+      '<button type="button" class="zone-chip ' + (state.roadZone === 'all' ? 'active' : '') + '" data-zone="all">全部地區<span class="cnt">(' + total + ')</span></button>'
     ];
     state.zones.forEach(function (z) {
       const active = state.roadZone === z.name ? 'active' : '';
+      const cnt = counts.get(z.name) || 0;
       html.push(
-        '<button type="button" class="zone-chip ' + active + '" data-zone="' + escapeHtml(z.name) + '" title="' + escapeHtml(z.code) + '">' +
-        escapeHtml(z.name) + '<span class="cnt">(' + z.count + ')</span></button>'
+        '<button type="button" class="zone-chip ' + active + (cnt === 0 ? ' is-empty' : '') + '" data-zone="' + escapeHtml(z.name) + '" title="' + escapeHtml(z.code) + '">' +
+        escapeHtml(z.name) + '<span class="cnt">(' + cnt + ')</span></button>'
       );
     });
     wrap.innerHTML = html.join('');
+    updateFilterToggle('roads');
+  }
+
+  function getRoadQueryContext() {
+    const q = state.roadQuery.trim();
+    return { q: q, normQ: normalizeText(q), normCodeQ: normalizeCode(q) };
+  }
+
+  function roadMatches(r, ctx, ignoreZone) {
+    if (!ignoreZone && state.roadZone !== 'all' && r.zoneName !== state.roadZone) return false;
+    if (state.roadVehicle !== 'all' && r.vehicleLabel !== state.roadVehicle) return false;
+
+    if (state.roadDay === 'weekday' && r.weekdayShifts.length === 0) return false;
+    if (state.roadDay === 'saturday' && r.saturdayShifts.length === 0) return false;
+    if (state.roadDay === 'sunday' && r.sundayShifts.length === 0) return false;
+
+    if (ctx.q) {
+      const hitCode = r.normCode.includes(ctx.normCodeQ);
+      const hitName = r.normName.includes(ctx.normQ);
+      const hitZone = normalizeText(r.zoneCode + r.zoneName).includes(ctx.normQ);
+      const hitNote = normalizeText(r.derivedNotes.join(' ')).includes(ctx.normQ);
+      const allShifts = r.weekdayShifts.concat(r.saturdayShifts, r.sundayShifts);
+      const hitShift = allShifts.some(function (s) { return normalizeText(s.name).includes(ctx.normQ); });
+      if (!hitCode && !hitName && !hitZone && !hitNote && !hitShift) return false;
+    }
+    return true;
+  }
+
+  // 手機版：篩選區預設收起，按鈕上顯示目前啟用了幾個篩選條件
+  function updateFilterToggle(panel) {
+    const btn = document.getElementById(panel === 'roads' ? 'btnToggleRoadFilters' : 'btnToggleShiftFilters');
+    if (!btn) return;
+    const n = panel === 'roads'
+      ? (state.roadZone !== 'all' ? 1 : 0) + (state.roadVehicle !== 'all' ? 1 : 0) + (state.roadDay !== 'all' ? 1 : 0)
+      : (state.shiftGroup !== 'all' ? 1 : 0) + (state.shiftDay !== 'all' ? 1 : 0);
+    const badge = btn.querySelector('.filter-badge');
+    badge.textContent = n;
+    badge.classList.toggle('hidden', n === 0);
   }
 
   function loadRecentSearches() {
@@ -888,7 +956,7 @@
     const examplesSec = document.getElementById('idleExamplesSection');
     const browseBtn = document.getElementById('btnBrowseAllRoads');
 
-    browseBtn.textContent = '📂 展開瀏覽全部 ' + state.roads.length + ' 筆路段';
+    browseBtn.innerHTML = icon('list') + ' 展開瀏覽全部 ' + state.roads.length + ' 筆路段';
 
     if (state.recentSearches.length > 0) {
       recentChips.innerHTML = state.recentSearches.map(function (term) {
@@ -908,6 +976,7 @@
     const normCodeQ = normalizeCode(q);
 
     document.getElementById('btnClearRoadSearch').classList.toggle('hidden', !q);
+    renderZoneChips();
 
     const hasFilter = Boolean(q || state.roadZone !== 'all' || state.roadVehicle !== 'all' || state.roadDay !== 'all');
     const idlePanel = document.getElementById('roadIdlePanel');
@@ -937,7 +1006,7 @@
       }).slice(0, 6);
       if (matchedShifts.length > 0) {
         shortcutBar.innerHTML =
-          '<span>📋 找到符合的班別路線，點擊直接查看完整路段：</span>' +
+          '<span>' + icon('list') + ' 找到符合的班別路線，點擊直接查看完整路段：</span>' +
           '<div class="shortcut-pills">' +
             matchedShifts.map(function (s) {
               return '<button type="button" class="shift-pill ' + dayClass(s.dayType) + '" data-jump-shift="' + escapeHtml(s.id) + '">' +
@@ -952,25 +1021,8 @@
       shortcutBar.classList.add('hidden');
     }
 
-    const filtered = state.roads.filter(function (r) {
-      if (state.roadZone !== 'all' && r.zoneName !== state.roadZone) return false;
-      if (state.roadVehicle !== 'all' && r.vehicleLabel !== state.roadVehicle) return false;
-
-      if (state.roadDay === 'weekday' && r.weekdayShifts.length === 0) return false;
-      if (state.roadDay === 'saturday' && r.saturdayShifts.length === 0) return false;
-      if (state.roadDay === 'sunday' && r.sundayShifts.length === 0) return false;
-
-      if (q) {
-        const hitCode = r.normCode.includes(normCodeQ);
-        const hitName = r.normName.includes(normQ);
-        const hitZone = normalizeText(r.zoneCode + r.zoneName).includes(normQ);
-        const hitNote = normalizeText(r.derivedNotes.join(' ')).includes(normQ);
-        const allShifts = r.weekdayShifts.concat(r.saturdayShifts, r.sundayShifts);
-        const hitShift = allShifts.some(function (s) { return normalizeText(s.name).includes(normQ); });
-        if (!hitCode && !hitName && !hitZone && !hitNote && !hitShift) return false;
-      }
-      return true;
-    });
+    const ctx = { q: q, normQ: normQ, normCodeQ: normCodeQ };
+    const filtered = state.roads.filter(function (r) { return roadMatches(r, ctx, false); });
 
     // 若輸入完整代號，精準匹配的排在最前面
     if (q) {
@@ -1017,7 +1069,7 @@
         : '<span class="no-shift-hint">目前尚無對應班別</span>';
 
       const noteHtml = r.derivedNotes.length
-        ? '<div class="road-note-box">📌 ' + highlightText(r.derivedNotes.join(' / '), q) + '</div>'
+        ? '<div class="road-note-box">' + icon('info') + ' ' + highlightText(r.derivedNotes.join(' / '), q) + '</div>'
         : '';
 
       const editFooter = state.editMode
@@ -1035,7 +1087,7 @@
               highlightText(r.code, q) + '<span class="copy-icon">⧉</span>' +
             '</button>' +
             '<div class="meta-badges">' +
-              '<span class="area-badge">📍 ' + highlightText(zoneLabel, q) + '</span>' +
+              '<span class="area-badge">' + icon('pin') + ' ' + highlightText(zoneLabel, q) + '</span>' +
               '<span class="veh-badge ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
             '</div>' +
           '</div>' +
@@ -1068,7 +1120,7 @@
     if (state.focusedShiftId) {
       list = state.shifts.filter(function (s) { return s.id === state.focusedShiftId; });
       if (list.length > 0) {
-        document.getElementById('focusShiftText').innerHTML = '📌 正在檢視班別：<strong>' + escapeHtml(list[0].name) + '</strong>（' + escapeHtml(list[0].dayType) + '）';
+        document.getElementById('focusShiftText').innerHTML = icon('info') + ' 正在檢視 <span class="day-badge ' + dayClass(list[0].dayType) + '">' + escapeHtml(list[0].dayType) + '</span> 班別：<strong>' + escapeHtml(list[0].name) + '</strong>';
         focusBar.classList.remove('hidden');
       } else {
         state.focusedShiftId = null;
@@ -1096,6 +1148,7 @@
       });
     }
 
+    syncShiftFilterButtons(state.focusedShiftId ? list[0] : null);
     const hasFilter = Boolean(q || state.shiftGroup !== 'all' || state.shiftDay !== 'all' || state.focusedShiftId);
     document.getElementById('shiftCountText').innerHTML = '共 <strong>' + list.length + '</strong> 個班別路線';
     document.getElementById('btnResetShiftFilters').classList.toggle('hidden', !hasFilter);
@@ -1116,11 +1169,11 @@
       const areas = Array.isArray(s.areasSummary) ? s.areasSummary : [];
       const multiArea = areas.length > 1;
       const headerAreaChip = areas.map(function (a) {
-        return '<span class="header-chip">📍 ' + escapeHtml(a) + '</span>';
+        return '<span class="header-chip">' + icon('pin') + ' ' + escapeHtml(a) + '</span>';
       }).join('');
 
       const handoverHtml = s.note
-        ? '<div class="shift-handover">📌 ' + highlightText(s.note, q) + '</div>'
+        ? '<div class="shift-handover">' + icon('info') + ' ' + highlightText(s.note, q) + '</div>'
         : '';
 
       let lastAreaName = '';
@@ -1141,7 +1194,7 @@
         let dividerHtml = '';
         if (multiArea && r.zoneName && r.zoneName !== lastAreaName) {
           lastAreaName = r.zoneName;
-          dividerHtml = '<div class="stop-area-divider"><span>📍 ' + escapeHtml(r.zoneName) + '</span></div>';
+          dividerHtml = '<div class="stop-area-divider"><span>' + icon('pin') + ' ' + escapeHtml(r.zoneName) + '</span></div>';
         }
 
         const codesHtml = item.matchedRoads.map(function (mr) {
@@ -1189,6 +1242,15 @@
         '</article>'
       );
     }).join('');
+  }
+
+  // 日別／區組按鈕一律由狀態決定：聚焦單一班別時，按鈕顯示該班別的日別與區組，和上方提示條一致
+  function syncShiftFilterButtons(focusedShift) {
+    const day = focusedShift ? dayKeyOf(focusedShift.dayType) : state.shiftDay;
+    const group = focusedShift ? (focusedShift.group || 'all') : state.shiftGroup;
+    document.querySelectorAll('#shiftDayFilter .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.val === day); });
+    document.querySelectorAll('#shiftGroupFilter .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.val === group); });
+    updateFilterToggle('shifts');
   }
 
   // =========================================================================
@@ -1714,7 +1776,7 @@
     state.shifts = [];
     state.editMode = false;
     document.getElementById('btnToggleEdit').classList.remove('active');
-    document.getElementById('editToggleIcon').textContent = '✏️';
+    document.getElementById('editToggleIcon').innerHTML = icon('pencil');
     document.getElementById('editToggleLabel').textContent = '編輯資料';
     document.getElementById('tabRoadCount').textContent = '0';
     document.getElementById('tabShiftCount').textContent = '0';
@@ -1867,6 +1929,17 @@
       renderZoneChips();
       renderRoads();
     });
+    ['Road', 'Shift'].forEach(function (k) {
+      const btn = document.getElementById('btnToggle' + k + 'Filters');
+      const panel = document.getElementById(k.toLowerCase() + 'FilterPanel');
+      if (!btn || !panel) return;
+      btn.addEventListener('click', function () {
+        const open = !panel.classList.contains('open');
+        panel.classList.toggle('open', open);
+        btn.classList.toggle('active', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
     document.getElementById('btnLoadMoreRoads').addEventListener('click', function () { state.roadLimit += 60; renderRoads(); });
     document.getElementById('btnShowAllRoads').addEventListener('click', function () { state.roadLimit = 99999; renderRoads(); });
 
@@ -1992,6 +2065,10 @@
       if (jumpShift) {
         state.focusedShiftId = jumpShift.dataset.jumpShift;
         state.highlightRoadName = jumpShift.dataset.hlRoad || null;
+        state.shiftQuery = '';
+        state.shiftGroup = 'all';
+        state.shiftDay = 'all';
+        document.getElementById('shiftSearchInput').value = '';
         switchTab('shifts');
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;

@@ -29,6 +29,10 @@
   --indigo: #4f46e5;
   --indigo-soft: #eef2ff;
   --indigo-border: #c7d2fe;
+  --teal: #0f766e;
+  --teal-strong: #0d9488;
+  --teal-soft: #f0fdfa;
+  --teal-border: #99f6e4;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -38,7 +42,7 @@
   --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.22);
 
   --font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, "SF Mono", "SFMono-Regular", Menlo, "Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", monospace;
 }
 
 *, *::before, *::after {
@@ -378,12 +382,17 @@ html, body {
 /* 主搜尋框 */
 .hero-search-wrap {
   margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .hero-search {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
 }
 
 .hero-search input {
@@ -410,7 +419,14 @@ html, body {
   position: absolute;
   left: 16px;
   font-size: 17px;
+  color: var(--text-muted);
+  display: inline-flex;
   pointer-events: none;
+}
+
+.hero-search .search-icon .ico {
+  width: 19px;
+  height: 19px;
 }
 
 .clear-btn {
@@ -588,6 +604,12 @@ html, body {
 .idle-icon {
   font-size: 32px;
   margin-bottom: 6px;
+  color: var(--primary);
+}
+
+.idle-icon .ico {
+  width: 34px;
+  height: 34px;
 }
 
 .idle-main h2 {
@@ -892,13 +914,13 @@ mark.hl-mark {
 }
 
 .shift-pill.sunday {
-  background: var(--rose-soft);
-  border-color: var(--rose-border);
-  color: var(--rose);
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal);
 }
 
 .shift-pill.sunday:hover {
-  background: var(--rose);
+  background: var(--teal-strong);
   color: #fff;
 }
 
@@ -994,7 +1016,7 @@ mark.hl-mark {
 
 .day-badge.weekday { background: #6366f1; color: #fff; }
 .day-badge.saturday { background: #f59e0b; color: #fff; }
-.day-badge.sunday { background: #f43f5e; color: #fff; }
+.day-badge.sunday { background: var(--teal-strong); color: #fff; }
 
 .shift-handover {
   background: var(--amber-soft);
@@ -1858,5 +1880,117 @@ mark.hl-mark {
   }
   .stop-note-input {
     grid-column: 2 / 4;
+  }
+}
+
+/* ==========================================================================
+   2026-12-18 設計改進（測試版）
+   ========================================================================== */
+
+/* 統一 SVG 線條圖示 */
+.ico {
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+  vertical-align: -0.16em;
+}
+
+.ico-wrap {
+  display: inline-flex;
+}
+
+.btn-icon-link .ico {
+  width: 17px;
+  height: 17px;
+}
+
+.focus-shift-bar .day-badge {
+  font-size: 11.5px;
+  padding: 1px 8px;
+  margin: 0 2px;
+}
+
+/* 路段代號：等寬字 + 斜線零，字母 O 與數字 0 一眼可分 */
+.code-pill,
+.mono-input,
+.picker-meta code {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
+  font-feature-settings: "zero" 1;
+}
+
+/* 地區計數為 0 時變灰（仍可點選） */
+.zone-chip.is-empty:not(.active) {
+  opacity: 0.45;
+}
+
+/* 篩選切換按鈕（只在手機寬度出現） */
+.filter-toggle {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.filter-toggle.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.filter-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* 桌面：只有一張卡片時佔滿整列，不再只佔半寬 */
+.roads-grid > .road-card:only-child,
+.shifts-grid > .shift-card:only-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .filter-toggle {
+    display: inline-flex;
+  }
+
+  /* 收起時只留結果筆數一行，展開才顯示地區、車種、日別 */
+  .filter-panel.collapsible:not(.open) {
+    padding: 8px 12px;
+  }
+  .filter-panel.collapsible:not(.open) .zone-row,
+  .filter-panel.collapsible:not(.open) .segmented {
+    display: none;
+  }
+  .filter-panel.collapsible:not(.open) .zone-row + .filter-row-bottom {
+    padding-top: 0;
+    border-top: none;
+  }
+  .filter-panel.collapsible .result-summary {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hero-search input {
+    font-size: 16px; /* 避免 iPhone 點輸入框時自動放大 */
   }
 }
