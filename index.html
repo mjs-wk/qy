@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261218c" />
+  <link rel="stylesheet" href="./styles.css?v=20261218d" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -32,21 +32,21 @@
         <!-- 核心兩分頁切換（登入後顯示） -->
         <nav class="mode-tabs" id="modeTabsNav" aria-label="查詢模式">
           <button type="button" class="mode-tab active" data-tab="roads">
-            🔍 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
           </button>
           <button type="button" class="mode-tab" data-tab="shifts">
-            📋 班別路線 <span class="tab-count" id="tabShiftCount">0</span>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> 班別路線 <span class="tab-count" id="tabShiftCount">0</span>
           </button>
         </nav>
 
         <!-- 右側工具（編輯預設隱藏；異動紀錄收在低調小圖示內） -->
         <div class="topbar-actions">
           <button type="button" class="btn-edit-toggle" id="btnToggleEdit">
-            <span id="editToggleIcon">✏️</span>
+            <span id="editToggleIcon" class="ico-wrap"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
             <span id="editToggleLabel">編輯資料</span>
           </button>
-          <button type="button" class="btn-icon-link" id="btnOpenLogs" title="查看最近異動紀錄">🕒</button>
-          <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定">⚙️</button>
+          <button type="button" class="btn-icon-link" id="btnOpenLogs" title="查看最近異動紀錄" aria-label="查看最近異動紀錄"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></button>
+          <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定" aria-label="雲端連線設定"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
         </div>
       </div>
     </header>
@@ -109,7 +109,7 @@
       <!-- 大搜尋框 -->
       <div class="hero-search-wrap">
         <div class="hero-search">
-          <span class="search-icon" aria-hidden="true">🔍</span>
+          <span class="search-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
           <input
             type="text"
             id="roadSearchInput"
@@ -118,10 +118,11 @@
           />
           <button type="button" class="clear-btn hidden" id="btnClearRoadSearch" aria-label="清除搜尋">✕</button>
         </div>
+        <button type="button" class="filter-toggle" id="btnToggleRoadFilters" aria-expanded="false" aria-controls="roadFilterPanel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span>篩選</span><span class="filter-badge hidden">0</span></button>
       </div>
 
       <!-- 簡潔篩選區（地區自動換行不截斷 + 車種 + 日別含週日） -->
-      <div class="filter-panel">
+      <div class="filter-panel collapsible" id="roadFilterPanel">
         <div class="zone-row" id="roadZoneChips"></div>
         <div class="filter-row-bottom">
           <div class="segmented" id="roadVehicleFilter" aria-label="車種篩選">
@@ -150,14 +151,14 @@
       <!-- 清爽待搜畫面（預設未輸入條件時顯示，避免一進來鋪滿一堆路段卡片） -->
       <div class="idle-search-panel hidden" id="roadIdlePanel">
         <div class="idle-main">
-          <div class="idle-icon" aria-hidden="true">⚡</div>
+          <div class="idle-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
           <h2>直接輸入代號、路名或班別即可查詢</h2>
           <p>例如輸入 <code>4055Z00</code>、<code>開封街</code>、<code>A1++</code>，或點上方任一地區／車種／日別即時篩選。</p>
         </div>
 
         <div class="recent-section hidden" id="recentSection">
           <div class="recent-head">
-            <span>⏱️ 最近查詢</span>
+            <span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg> 最近查詢</span>
             <button type="button" class="link-btn" id="btnClearRecent">清除紀錄</button>
           </div>
           <div class="recent-chips" id="recentChips"></div>
@@ -172,7 +173,7 @@
         </div>
 
         <div class="idle-footer">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnBrowseAllRoads">📂 展開瀏覽全部路段</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnBrowseAllRoads"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> 展開瀏覽全部路段</button>
         </div>
       </div>
 
@@ -191,7 +192,7 @@
     <section id="panel-shifts" class="hidden">
       <div class="hero-search-wrap">
         <div class="hero-search">
-          <span class="search-icon" aria-hidden="true">🔍</span>
+          <span class="search-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
           <input
             type="text"
             id="shiftSearchInput"
@@ -200,6 +201,7 @@
           />
           <button type="button" class="clear-btn hidden" id="btnClearShiftSearch" aria-label="清除搜尋">✕</button>
         </div>
+        <button type="button" class="filter-toggle" id="btnToggleShiftFilters" aria-expanded="false" aria-controls="shiftFilterPanel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span>篩選</span><span class="filter-badge hidden">0</span></button>
       </div>
 
       <!-- 從路段點擊跳過來的聚焦提示條 -->
@@ -211,7 +213,7 @@
         </div>
       </div>
 
-      <div class="filter-panel">
+      <div class="filter-panel collapsible" id="shiftFilterPanel">
         <div class="filter-row-bottom">
           <div class="segmented" id="shiftGroupFilter" aria-label="區組篩選">
             <button type="button" class="seg-btn active" data-val="all">全部區組</button>
@@ -480,7 +482,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261218c"></script>
-  <script src="./app.js?v=20261218c"></script>
+  <script src="./config.js?v=20261218d"></script>
+  <script src="./app.js?v=20261218d"></script>
 </body>
 </html>
