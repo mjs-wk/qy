@@ -3666,3 +3666,4 @@ textarea {
 .data-check ul { margin: 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .data-check li { margin: 3px 0; }
 .data-check .link-btn { font-weight: 700; }
+.code-txt { display: inline; white-space: nowrap; }
