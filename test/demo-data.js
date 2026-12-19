@@ -27,8 +27,10 @@
     { id: 's6', name: '週日 D1', dayType: '週日', routeContent: '示範五街一段+示範二路', note: '' }
   ];
 
-  window.fetch = function (u) {
-    var body = String(u).indexOf('getAll') >= 0
+  window.fetch = function (u, o) {
+    var action = '';
+    try { action = (o && o.body) ? JSON.parse(o.body).action : new URL(String(u)).searchParams.get('action'); } catch (e) { action = ''; }
+    var body = action === 'getAll'
       ? { ok: true, roads: JSON.parse(JSON.stringify(roads)), shifts: JSON.parse(JSON.stringify(shifts)) }
       : { ok: true, version: 1 };
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(body); }, text: function () { return Promise.resolve(JSON.stringify(body)); } });

@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
   <title>【測試版】路段與班別查詢系統</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&amp;text=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-%2B()&amp;display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261219d" />
+  <link rel="stylesheet" href="./styles.css?v=20261219e" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -99,6 +101,7 @@
           <label for="loginApiKey">公司內部口令（若 GAS 有設定 <code>API_KEY</code>）</label>
           <input type="password" id="loginApiKey" placeholder="輸入公司內部口令（未設定可留空）" autocomplete="current-password" />
         </div>
+        <label class="remember-row"><input type="checkbox" id="loginRemember" checked /> 在這台電腦記住連線（公用電腦請取消勾選）</label>
         <div class="test-result hidden" id="loginErrorMsg"></div>
         <button type="submit" class="btn btn-primary btn-full" id="btnLoginConnect">🔓 驗證並連線至 Google 試算表</button>
       </form>
@@ -219,6 +222,7 @@
             <button type="button" class="link-btn hidden" id="btnResetShiftFilters">清除條件</button>
           </div>
 
+          <div class="data-check hidden" id="dataCheckBox"></div>
           <div class="result-list" id="shiftsGrid"></div>
         </section>
       </div>
@@ -323,6 +327,7 @@
         </div>
 
         <div class="drawer-footer">
+          <div class="form-error hidden" id="rfSaveError" role="alert"></div>
           <button type="button" class="btn btn-secondary" id="btnCancelRoadDrawer">取消</button>
           <button type="submit" class="btn btn-primary" id="btnSaveRoad">💾 儲存到試算表</button>
         </div>
@@ -401,6 +406,7 @@
         </div>
 
         <div class="drawer-footer">
+          <div class="form-error hidden" id="sfSaveError" role="alert"></div>
           <button type="button" class="btn btn-secondary" id="btnCancelShiftDrawer">取消</button>
           <button type="submit" class="btn btn-primary" id="btnSaveShift">💾 儲存到試算表</button>
         </div>
@@ -430,6 +436,7 @@
             <input type="password" id="cfgApiKey" placeholder="未設定請留空" />
           </div>
         </div>
+        <label class="remember-row"><input type="checkbox" id="cfgRemember" checked /> 在這台電腦記住連線（公用電腦請取消勾選，關掉分頁就會清除）</label>
         <div class="modal-actions modal-actions-split">
           <button type="button" class="btn btn-danger-soft btn-sm" id="btnLogoutDevice">🚪 登出此電腦</button>
           <div class="modal-actions-right">
@@ -437,7 +444,7 @@
             <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings">儲存並連線</button>
           </div>
         </div>
-        <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。請僅在公司內部私下傳送。</small>
+        <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。<strong>連結裡含有口令</strong>，請只私下傳給同事，不要貼到群組或公開的地方。</small>
         <div class="test-result hidden" id="settingsTestResult"></div>
       </div>
     </div>
@@ -491,7 +498,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261219d"></script>
-  <script src="./app.js?v=20261219d"></script>
+  <script src="./config.js?v=20261219e"></script>
+  <script src="./app.js?v=20261219e"></script>
 </body>
 </html>
