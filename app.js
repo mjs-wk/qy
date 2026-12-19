@@ -31,12 +31,26 @@
     try { window.localStorage.removeItem(key); } catch (e) { /* ignore */ }
   }
 
+  // 不記住這台電腦時，連線設定只放在本分頁（關掉分頁就清除），也不留資料快取
+  function safeSessionGet(key) {
+    try { return window.sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function safeSessionSet(key, val) {
+    try { window.sessionStorage.setItem(key, val); } catch (e) { /* ignore */ }
+  }
+  function safeSessionRemove(key) {
+    try { window.sessionStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
   function loadConfig() {
     const fileCfg = window.APP_CONFIG || {};
     let saved = {};
+    let remember = true;
     try {
       const raw = safeGet(STORAGE_KEYS.CONFIG);
+      const sessionRaw = raw ? null : safeSessionGet(STORAGE_KEYS.CONFIG);
       if (raw) saved = JSON.parse(raw);
+      else if (sessionRaw) { saved = JSON.parse(sessionRaw); remember = false; }
     } catch (e) { /* ignore */ }
 
     // 支援透過網址 #gas=...&key=...（不經伺服器紀錄）或 ?gas=... 一次性匯入並立即清除網址列
@@ -56,7 +70,8 @@
       apiKey: (paramKey || saved.apiKey || fileCfg.apiKey || '').trim(),
       operator: (saved.operator || '').trim(),
       roadsSheetName: (saved.roadsSheetName || fileCfg.roadsSheetName || '路段總表').trim(),
-      shiftsSheetName: (saved.shiftsSheetName || fileCfg.shiftsSheetName || '班別路線').trim()
+      shiftsSheetName: (saved.shiftsSheetName || fileCfg.shiftsSheetName || '班別路線').trim(),
+      remember: (paramGas || paramKey) ? true : remember
     };
 
     if (paramGas || paramKey) {
@@ -69,7 +84,14 @@
   }
 
   function saveConfig(cfg) {
-    safeSet(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
+    if (cfg.remember === false) {
+      safeSessionSet(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
+      safeRemove(STORAGE_KEYS.CONFIG);
+      safeRemove(STORAGE_KEYS.CACHE);
+    } else {
+      safeSet(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
+      safeSessionRemove(STORAGE_KEYS.CONFIG);
+    }
     state.config = cfg;
   }
 
@@ -149,6 +171,17 @@
       .replace(/'/g, '&#39;');
   }
 
+  // 代號裡的英文字母換成另一個顏色，字母 O 再加底線，字型沒載入也分得出 O 和 0
+  function decorateCodeHtml(html) {
+    return String(html).replace(/(<[^>]*>|&[a-z#0-9]+;)|([A-Z])/g, function (m, tag, ch) {
+      if (tag) return tag;
+      return ch === 'O' ? '<span class="cl cl-o" title="英文字母 O">O</span>' : '<span class="cl">' + ch + '</span>';
+    });
+  }
+  function codeHtml(code, q) {
+    return decorateCodeHtml(q ? highlightText(code, q) : escapeHtml(code));
+  }
+
   function escapeRegExp(str) {
     return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
@@ -180,7 +213,7 @@
       .toUpperCase()
       .replace(/[\s　]+/g, '')
       .replace(/一段/g, '1段').replace(/二段/g, '2段').replace(/三段/g, '3段').replace(/四段/g, '4段').replace(/五段/g, '5段')
-      .replace(/内/g, '內').replace(/峨嵋/g, '峨眉').replace(/臺/g, '台')
+      .replace(/内/g, '內').replace(/凉/g, '涼').replace(/峨嵋/g, '峨眉').replace(/臺/g, '台')
       .replace(/機车/g, '機車').replace(/微車/g, '機車').replace(/停车/g, '停車').replace(/场/g, '場')
       .replace(/轱/g, '牯').replace(/营光/g, '莒光').replace(/茗光/g, '莒光')
       .replace(/西圈/g, '西園').replace(/雙速/g, '雙連').replace(/撫頂/g, '撫順')
@@ -257,6 +290,15 @@
     return icon('car');
   }
 
+  function closesLater(str, from) {
+    for (let j = from; j < str.length; j++) {
+      const c = str[j];
+      if (c === ')' || c === '）' || c === '】') return true;
+      if (c === '(' || c === '（' || c === '【') return false;
+    }
+    return false;
+  }
+
   function splitByPlusOutsideParens(str) {
     const res = [];
     let cur = '';
@@ -265,9 +307,11 @@
       const ch = str[i];
       if (ch === '(' || ch === '（' || ch === '【') depth++;
       else if (ch === ')' || ch === '）' || ch === '】') depth = Math.max(0, depth - 1);
-      else if (ch === '+' && depth === 0) {
+      else if (ch === '+' && (depth === 0 || !closesLater(str, i + 1))) {
+        // 括號沒寫完（例如「錦西街(機車+天祥路」）時，把 + 當成分隔，不讓後面的路段被吃掉
         res.push(cur);
         cur = '';
+        depth = 0;
         continue;
       }
       cur += ch;
@@ -343,6 +387,12 @@
       matches = state.roads.filter(function (r) {
         return r.normName.replace(/路/g, '') === noLu;
       });
+    }
+    if (matches.length === 0 && /[O0]/.test(targetNorm)) {
+      // 路名裡字母 O 和數字 0 打混（例如「牯嶺街ZBO」）時也對得上
+      const fold = function (x) { return x.replace(/O/g, '0'); };
+      const folded = fold(targetNorm);
+      matches = state.roads.filter(function (r) { return fold(r.normName) === folded; });
     }
     if (matches.length > 1 && regionHint) {
       const hinted = matches.filter(function (r) {
@@ -435,6 +485,70 @@
     if (cfg.apiKey) url.searchParams.set('key', cfg.apiKey);
     url.searchParams.set('_t', String(Date.now()));
     return url.toString();
+  }
+
+  // 讀取請求：優先用 POST（口令放在內文，不會出現在網址與瀏覽紀錄）。
+  // 舊版 Code.gs 不支援 POST 讀取時，自動改回原本的 GET，兩版後端都能用。
+  function isUnsupportedReadError(data) {
+    return Boolean(data && data.ok === false && /不支援的(操作|讀取)類型/.test(String(data.error || '')));
+  }
+
+  async function gasRead(action, extra, depth) {
+    const cfg = state.config;
+    const tries = depth || 0;
+    if (state.readMode !== 'get') {
+      const body = Object.assign({
+        action: action,
+        roadsSheet: cfg.roadsSheetName || '路段總表',
+        shiftsSheet: cfg.shiftsSheetName || '班別路線',
+        key: cfg.apiKey || ''
+      }, extra || {});
+      const res = await fetch(cfg.gasWebAppUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!isUnsupportedReadError(data)) {
+        if (action !== 'ping') state.readMode = 'post';
+        return data;
+      }
+      state.readMode = 'get';
+    }
+    let url = buildGasGetUrl(action);
+    Object.keys(extra || {}).forEach(function (k) {
+      url += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]);
+    });
+    const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.ok === false && authProblem(data.error) === 'urlkey' && tries < 1) {
+      state.readMode = 'post';
+      return gasRead(action, extra, tries + 1);
+    }
+    return data;
+  }
+
+  // 把後端的錯誤分成：口令錯、後端還沒設口令、後端關了網址口令
+  function authProblem(msg) {
+    const m = String(msg || '');
+    if (/尚未設定存取口令|API_KEY/.test(m)) return 'unset';
+    if (/停用網址口令/.test(m)) return 'urlkey';
+    if (/口令/.test(m)) return 'wrong';
+    return '';
+  }
+
+  const AUTH_MESSAGES = {
+    unset: '後端還沒設定口令（API_KEY）。請管理者到 Apps Script「專案設定 → 指令碼屬性」設定後再試。',
+    urlkey: '後端已關閉網址口令，請重新整理網頁後再試一次。',
+    wrong: '口令錯誤或已更換，請重新輸入公司內部口令。'
+  };
+
+  function friendlyError(msg) {
+    const kind = authProblem(msg);
+    return kind ? AUTH_MESSAGES[kind] : String(msg || '未知錯誤');
   }
 
   function setAuthenticatedNavVisible(visible) {
@@ -571,15 +685,13 @@
     }
 
     try {
-      const res = await fetch(buildGasGetUrl('version'), { method: 'GET', redirect: 'follow' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const data = await gasRead('version');
       if (!data.ok) {
-        if ((data.error || '').includes('口令')) {
+        if (authProblem(data.error) === 'wrong') {
           safeRemove(STORAGE_KEYS.CACHE);
           state.roads = [];
           state.shifts = [];
-          showLoginGate('🔒 ' + data.error);
+          showLoginGate('🔒 ' + AUTH_MESSAGES.wrong);
           return;
         }
         throw new Error(data.error || 'version check failed');
@@ -630,18 +742,16 @@
     }
 
     try {
-      const res = await fetch(buildGasGetUrl('getAll'), { method: 'GET', redirect: 'follow' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const data = await gasRead('getAll');
       if (!data.ok) {
-        if ((data.error || '').includes('口令')) {
+        if (authProblem(data.error) === 'wrong') {
           safeRemove(STORAGE_KEYS.CACHE);
           state.roads = [];
           state.shifts = [];
-          showLoginGate('🔒 ' + data.error);
+          showLoginGate('🔒 ' + (state.config.apiKey ? AUTH_MESSAGES.wrong : '後端現在需要口令，請輸入公司內部口令。'));
           return;
         }
-        throw new Error(data.error || '讀取失敗');
+        throw new Error(friendlyError(data.error || '讀取失敗'));
       }
 
       state.roads = Array.isArray(data.roads) ? data.roads : [];
@@ -686,7 +796,7 @@
     } catch (err) {
       document.getElementById('loadingBox').classList.add('hidden');
       setSyncStatus('error', '試算表同步失敗');
-      document.getElementById('errorBarText').textContent = '無法連線 Google 試算表：' + (err.message || err);
+      document.getElementById('errorBarText').textContent = '無法連線 Google 試算表：' + (err.message || err) + (state.roads.length > 0 ? '（畫面顯示的是上次的資料）' : '');
       document.getElementById('errorBar').classList.remove('hidden');
       if (state.roads.length > 0) {
         renderAll();
@@ -714,7 +824,11 @@
       key: state.config.apiKey || ''
     };
     if (typeof payloadOrId === 'string') body.id = payloadOrId;
-    else body.payload = payloadOrId;
+    else if (/^delete/.test(action)) {
+      // 刪除：舊版後端只讀 id；新版另外檢查 expectedSnapshot（那一列有沒有被別人改過）
+      body.id = payloadOrId.id;
+      if (payloadOrId.expectedSnapshot) body.expectedSnapshot = payloadOrId.expectedSnapshot;
+    } else body.payload = payloadOrId;
 
     try {
       const res = await fetch(state.config.gasWebAppUrl, {
@@ -726,9 +840,10 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (!data.ok) {
-        setSyncStatus('error', data.conflict ? '偵測到多人編輯衝突' : '寫入試算表失敗');
-        const err = new Error(data.error || '寫入失敗');
-        err.conflict = Boolean(data.conflict);
+        const notFound = /找不到指定資料列|找不到此/.test(String(data.error || ''));
+        setSyncStatus('error', (data.conflict || notFound) ? '偵測到多人編輯衝突' : '寫入試算表失敗');
+        const err = new Error(friendlyError(data.error || '寫入失敗'));
+        err.conflict = Boolean(data.conflict) || notFound;
         throw err;
       }
 
@@ -756,6 +871,7 @@
   }
 
   function persistCache() {
+    if (state.config.remember === false) return;
     safeSet(STORAGE_KEYS.CACHE, JSON.stringify({
       roads: state.roads,
       shifts: state.shifts,
@@ -1093,7 +1209,7 @@
       return (
         '<div class="row road-row' + (r.id === selectedId ? ' selected' : '') + '" data-open-road="' + escapeHtml(r.id) + '" role="button" tabindex="0">' +
           '<button type="button" class="code-pill" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
-            highlightText(r.code, q) + '<span class="copy-icon">' + icon('copy') + '</span>' +
+            codeHtml(r.code, q) + '<span class="copy-icon">' + icon('copy') + '</span>' +
           '</button>' +
           '<div class="row-main">' +
             '<div class="row-title">' + highlightText(r.name, q) + '</div>' +
@@ -1117,7 +1233,30 @@
     }
   }
 
+  function renderDataCheck() {
+    const box = document.getElementById('dataCheckBox');
+    if (!box) return;
+    const misses = [];
+    state.shifts.forEach(function (s) {
+      (s.parsedItems || []).forEach(function (it) {
+        if (!it.matchedRoads || it.matchedRoads.length === 0) misses.push({ shift: s, name: it.cleanName });
+      });
+    });
+    if (!state.editMode || misses.length === 0) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = '<details><summary>資料檢查：有 <strong>' + misses.length + '</strong> 個路線站點對不上路段代號</summary>' +
+      '<p class="data-check-hint">多半是班別路線裡的筆誤，例如路名打錯字或少了括號。點班別可以打開修改；改好後會自動對上。</p>' +
+      '<ul>' + misses.map(function (m) {
+        return '<li><button type="button" class="link-btn" data-open-shift="' + escapeHtml(m.shift.id) + '">' + escapeHtml(m.shift.name) + '</button>：' + escapeHtml(m.name) + '</li>';
+      }).join('') + '</ul></details>';
+    box.classList.remove('hidden');
+  }
+
   function renderShifts() {
+    renderDataCheck();
     const q = state.shiftQuery.trim();
     const normQ = normalizeText(q);
     document.getElementById('btnClearShiftSearch').classList.toggle('hidden', !q);
@@ -1269,7 +1408,7 @@
     return (
       '<div class="detail-hero">' +
         '<button type="button" class="code-pill code-pill-lg" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
-          escapeHtml(r.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>' +
+          codeHtml(r.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>' +
         '<h2 class="detail-title">' + escapeHtml(r.name) + '</h2>' +
         '<div class="detail-facts">' +
           '<span>' + icon('pin') + ' ' + escapeHtml(r.zoneName || '未分類') + (r.zoneCode ? ' <code class="zone-code">' + escapeHtml(r.zoneCode) + '</code>' : '') + '</span>' +
@@ -1311,7 +1450,7 @@
       }
       const codesHtml = item.matchedRoads.map(function (mr) {
         return '<button type="button" class="code-pill code-pill-sm" data-copy-code="' + escapeHtml(mr.code) + '" title="點擊複製路段代號">' +
-          escapeHtml(mr.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>';
+          codeHtml(mr.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>';
       }).join('');
       return (
         dividerHtml +
@@ -1420,7 +1559,20 @@
     }
   }
 
+  function showFormError(id, msg) {
+    const el = document.getElementById(id);
+    if (!el) { showToast(msg, 'error'); return; }
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+  }
+  function clearFormError(id) {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = ''; el.classList.add('hidden'); }
+  }
+
   function openRoadDrawer(road) {
+    clearFormError('rfSaveError');
     const isEdit = Boolean(road);
     document.getElementById('roadDrawerTitle').textContent = isEdit ? '編輯路段' : '新增路段';
     document.getElementById('roadFormId').value = isEdit ? road.id : '';
@@ -1507,6 +1659,7 @@
       expectedSnapshot: id ? state.editingRoadSnapshot : null
     };
 
+    clearFormError('rfSaveError');
     const btn = document.getElementById('btnSaveRoad');
     btn.disabled = true;
     btn.textContent = '⏳ 寫入試算表中...';
@@ -1528,7 +1681,7 @@
         closeRoadDrawer();
         apiFetchAll(true);
       } else if (err.message !== 'NO_GAS_URL') {
-        showToast('儲存失敗：' + err.message, 'error');
+        showFormError('rfSaveError', '沒有存進去：' + err.message);
       }
     } finally {
       btn.disabled = false;
@@ -1564,6 +1717,7 @@
   }
 
   function openShiftDrawer(shift, defaultDayType) {
+    clearFormError('sfSaveError');
     const isEdit = Boolean(shift);
     document.getElementById('shiftDrawerTitle').textContent = isEdit ? '編輯班別：' + shift.name : '新增班別路線';
     document.getElementById('shiftFormId').value = isEdit ? shift.id : '';
@@ -1683,7 +1837,7 @@
       dd.innerHTML = hits.map(function (r) {
         return '<button type="button" class="picker-option" data-pick-road="' + escapeHtml(r.name) + '">' +
           '<strong>' + escapeHtml(r.name) + '</strong>' +
-          '<span class="picker-meta"><code>' + escapeHtml(r.code) + '</code><span>' + escapeHtml(r.zoneName) + '</span><span>' + escapeHtml(r.vehicleLabel) + '</span></span>' +
+          '<span class="picker-meta"><code>' + codeHtml(r.code) + '</code><span>' + escapeHtml(r.zoneName) + '</span><span>' + escapeHtml(r.vehicleLabel) + '</span></span>' +
         '</button>';
       }).join('');
     }
@@ -1709,6 +1863,7 @@
       expectedSnapshot: id ? state.editingShiftSnapshot : null
     };
 
+    clearFormError('sfSaveError');
     const btn = document.getElementById('btnSaveShift');
     btn.disabled = true;
     btn.textContent = '⏳ 寫入試算表中...';
@@ -1731,7 +1886,7 @@
         closeShiftDrawer();
         apiFetchAll(true);
       } else if (err.message !== 'NO_GAS_URL') {
-        showToast('儲存失敗：' + err.message, 'error');
+        showFormError('sfSaveError', '沒有存進去：' + err.message);
       }
     } finally {
       btn.disabled = false;
@@ -1756,10 +1911,8 @@
     if (!state.config.gasWebAppUrl) return;
     listEl.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b;">正在讀取最近異動紀錄...</div>';
     try {
-      const res = await fetch(buildGasGetUrl('getLogs') + '&limit=80', { method: 'GET', redirect: 'follow' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || '讀取失敗');
+      const data = await gasRead('getLogs', { limit: 80 });
+      if (!data.ok) throw new Error(friendlyError(data.error || '讀取失敗'));
       if (!data.logsSupported) {
         listEl.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b;">後端尚未更新支援異動紀錄，請先將新版 <code>Code.gs</code> 更新部署至 Apps Script。</div>';
         return;
@@ -1800,6 +1953,33 @@
     }).join('');
   }
 
+  function roadSnapshot(r) {
+    return [r.zoneCode, r.zoneName, r.code, r.name, r.vehicleLabel || '汽車', r.note].map(function (v) { return String(v || '').trim(); });
+  }
+  function shiftSnapshot(s) {
+    return [s.dayType || '平日', s.name, s.routeContent, s.note].map(function (v) { return String(v || '').trim(); });
+  }
+
+  // 刪除前讓後端確認那一列沒被同事改過；被改過就重新載入，請使用者看過最新內容再刪。
+  // 同一筆在重新載入後再刪一次時不再比對，避免格式小差異讓人永遠刪不掉。
+  async function deleteWithCheck(action, id, snapshot, kindLabel) {
+    state.deleteRechecked = state.deleteRechecked || {};
+    const payload = { id: id };
+    if (!state.deleteRechecked[id]) payload.expectedSnapshot = snapshot;
+    try {
+      await apiMutate(action, payload);
+      delete state.deleteRechecked[id];
+      return true;
+    } catch (err) {
+      if (!err.conflict) throw err;
+      state.deleteRechecked[id] = true;
+      closeConfirm();
+      showToast('⚠️ 這筆' + kindLabel + '剛被同事改過或已刪除，已重新載入最新資料，請確認後再刪一次。', 'error', 5600);
+      apiFetchAll(true);
+      return false;
+    }
+  }
+
   function openConfirm(title, msg, cb) {
     document.getElementById('confirmModalTitle').textContent = title;
     document.getElementById('confirmModalMsg').textContent = msg;
@@ -1815,6 +1995,7 @@
     document.getElementById('cfgGasUrl').value = state.config.gasWebAppUrl || '';
     document.getElementById('cfgOperator').value = state.config.operator || '';
     document.getElementById('cfgApiKey').value = state.config.apiKey || '';
+    document.getElementById('cfgRemember').checked = state.config.remember !== false;
     document.getElementById('settingsTestResult').classList.add('hidden');
     document.getElementById('settingsModalBackdrop').classList.remove('hidden');
   }
@@ -1840,19 +2021,23 @@
     btn.disabled = true;
     btn.textContent = '⏳ 正在驗證連線與口令...';
 
-    const testCfg = Object.assign({}, state.config, { gasWebAppUrl: gasUrl, apiKey: apiKey });
+    const rememberEl = document.getElementById('loginRemember');
+    const testCfg = Object.assign({}, state.config, {
+      gasWebAppUrl: gasUrl,
+      apiKey: apiKey,
+      remember: rememberEl ? rememberEl.checked : true
+    });
     saveConfig(testCfg);
+    state.readMode = null;
 
     try {
-      const res = await fetch(buildGasGetUrl('ping'), { method: 'GET', redirect: 'follow' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || '驗證失敗');
+      const data = await gasRead('ping');
+      if (!data.ok) throw new Error(friendlyError(data.error || '驗證失敗'));
 
       await apiFetchAll(false);
     } catch (err) {
       errEl.className = 'test-result err';
-      errEl.textContent = '❌ 驗證失敗：' + (err.message || err);
+      errEl.textContent = '❌ 驗證失敗：' + (/Failed to fetch|NetworkError|HTTP/.test(String(err.message || err)) ? '連不上這個網址，請確認是 Apps Script 的 /exec 網址、網路正常。' : (err.message || err));
       errEl.classList.remove('hidden');
     } finally {
       btn.disabled = false;
@@ -1868,7 +2053,9 @@
     state.versionApiSupported = false;
     safeRemove(STORAGE_KEYS.CONFIG);
     safeRemove(STORAGE_KEYS.CACHE);
-    state.config = { gasWebAppUrl: '', apiKey: '', operator: '', roadsSheetName: '路段總表', shiftsSheetName: '班別路線' };
+    safeSessionRemove(STORAGE_KEYS.CONFIG);
+    state.readMode = null;
+    state.config = { gasWebAppUrl: '', apiKey: '', operator: '', roadsSheetName: '路段總表', shiftsSheetName: '班別路線', remember: true };
     state.roads = [];
     state.shifts = [];
     state.editMode = false;
@@ -1900,8 +2087,10 @@
     const newCfg = Object.assign({}, state.config, {
       gasWebAppUrl: document.getElementById('cfgGasUrl').value.trim(),
       operator: document.getElementById('cfgOperator').value.trim(),
-      apiKey: document.getElementById('cfgApiKey').value.trim()
+      apiKey: document.getElementById('cfgApiKey').value.trim(),
+      remember: document.getElementById('cfgRemember').checked
     });
+    state.readMode = null;
     const resEl = document.getElementById('settingsTestResult');
     if (!newCfg.gasWebAppUrl) {
       resEl.className = 'test-result err';
@@ -2191,7 +2380,8 @@
       if (delRoad) {
         const r = state.roads.find(function (x) { return x.id === delRoad.dataset.deleteRoad; });
         if (r) openConfirm('刪除路段', '確定要從 Google 試算表刪除「' + r.code + ' ' + r.name + '」嗎？', async function () {
-          await apiMutate('deleteRoad', r.id);
+          const ok = await deleteWithCheck('deleteRoad', r.id, roadSnapshot(r), '路段');
+          if (!ok) return;
           state.roads = state.roads.filter(function (x) { return x.id !== r.id; });
           persistCache();
           renderAll();
@@ -2211,7 +2401,8 @@
       if (delShift) {
         const s = state.shifts.find(function (x) { return x.id === delShift.dataset.deleteShift; });
         if (s) openConfirm('刪除班別', '確定要從 Google 試算表刪除班別「' + s.name + '」嗎？', async function () {
-          await apiMutate('deleteShift', s.id);
+          const ok = await deleteWithCheck('deleteShift', s.id, shiftSnapshot(s), '班別');
+          if (!ok) return;
           state.shifts = state.shifts.filter(function (x) { return x.id !== s.id; });
           if (state.focusedShiftId === s.id) state.focusedShiftId = null;
           persistCache();
@@ -2396,7 +2587,7 @@
       btn.textContent = '⏳ 刪除中...';
       try {
         await state.confirmCallback();
-        closeConfirm();
+        if (!document.getElementById('confirmModalBackdrop').classList.contains('hidden')) closeConfirm();
       } catch (err) {
         if (err.message !== 'NO_GAS_URL') showToast('刪除失敗：' + err.message, 'error');
       } finally {

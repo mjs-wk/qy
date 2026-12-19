@@ -3616,3 +3616,53 @@ textarea {
 .row-count {
   font-family: inherit;
 }
+
+/* ===== 安全與資料檢查改版（2026-12-19） ===== */
+/* 代號裡的英文字母換色，字母 O 加底線：字型沒載入也分得出 O 和 0 */
+.code-pill .cl, .picker-meta code .cl { color: var(--day-weekday, #2453b8); }
+.code-pill .cl-o, .picker-meta code .cl-o {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.code-pill-lg .cl { color: #10306f; }
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--ink-soft, #475569);
+  cursor: pointer;
+}
+.remember-row input { width: 16px; height: 16px; accent-color: var(--ink, #19202c); }
+
+.form-error {
+  flex: 1 1 100%;
+  order: -1;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fdecec;
+  border: 1px solid #f3b4b4;
+  color: #9f1d1d;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.drawer-footer { flex-wrap: wrap; }
+
+.data-check {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed #d98a0b;
+  background: #fff8e6;
+  font-size: 13.5px;
+}
+.data-check summary { cursor: pointer; font-weight: 700; color: #7a4a00; }
+.data-check-hint { margin: 8px 0 6px; color: #6b5a3a; font-size: 12.5px; }
+.data-check ul { margin: 0; padding-left: 18px; max-height: 220px; overflow: auto; }
+.data-check li { margin: 3px 0; }
+.data-check .link-btn { font-weight: 700; }
