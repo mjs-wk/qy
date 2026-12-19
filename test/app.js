@@ -179,7 +179,7 @@
     });
   }
   function codeHtml(code, q) {
-    return decorateCodeHtml(q ? highlightText(code, q) : escapeHtml(code));
+    return '<span class="code-txt">' + decorateCodeHtml(q ? highlightText(code, q) : escapeHtml(code)) + '</span>';
   }
 
   function escapeRegExp(str) {
