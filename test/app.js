@@ -1027,9 +1027,32 @@
     wrap.innerHTML = html.join('');
   }
 
+  // 只有英文字母和數字的查詢（例如 0、1231、40250、B10）當成「代號」查：
+  // 只比對路段代號，或整個等於某個班別名稱；不再去比地區代號、備註和班別名稱的一部分。
+  function isCodeLikeQuery(q) {
+    return /^[A-Za-z0-9]+$/.test(String(q || '').replace(/\s+/g, ''));
+  }
+  function shiftKey(name) {
+    return normalizeText(name).replace(/^(週六|周六|週日|周日|假日|星期六|星期日)/, '').replace(/\++$/, '');
+  }
+  function shiftMatchesQuery(s, ctx) {
+    if (ctx.codeLike) return shiftKey(s.name) === ctx.shiftQ;
+    return normalizeText(s.name).includes(ctx.normQ);
+  }
+  function makeRoadQueryContext(q) {
+    const codeLike = isCodeLikeQuery(q);
+    return {
+      q: q,
+      normQ: normalizeText(q),
+      normCodeQ: normalizeCode(q),
+      codeLike: codeLike,
+      hasLetter: /[A-Za-z]/.test(q),
+      shiftQ: codeLike ? normalizeText(q).replace(/\++$/, '') : ''
+    };
+  }
+
   function getRoadQueryContext() {
-    const q = state.roadQuery.trim();
-    return { q: q, normQ: normalizeText(q), normCodeQ: normalizeCode(q) };
+    return makeRoadQueryContext(state.roadQuery.trim());
   }
 
   function roadMatches(r, ctx, ignoreZone) {
@@ -1040,7 +1063,14 @@
     if (state.roadDay === 'saturday' && r.saturdayShifts.length === 0) return false;
     if (state.roadDay === 'sunday' && r.sundayShifts.length === 0) return false;
 
-    if (ctx.q) {
+    if (ctx.q && ctx.codeLike) {
+      const hitCodeOnly = r.normCode.includes(ctx.normCodeQ);
+      // 路名裡本身帶英數的（例如「汀州路2段Z00」），查詢有英文字母時也算
+      const hitAlnumName = ctx.hasLetter && ctx.q.length >= 2 && normalizeCode(r.normName).includes(ctx.normCodeQ);
+      const shiftsAll = r.weekdayShifts.concat(r.saturdayShifts, r.sundayShifts);
+      const hitShiftExact = shiftsAll.some(function (s) { return shiftKey(s.name) === ctx.shiftQ; });
+      if (!hitCodeOnly && !hitAlnumName && !hitShiftExact) return false;
+    } else if (ctx.q) {
       const hitCode = r.normCode.includes(ctx.normCodeQ);
       const hitName = r.normName.includes(ctx.normQ);
       const hitZone = normalizeText(r.zoneCode + r.zoneName).includes(ctx.normQ);
@@ -1151,8 +1181,9 @@
     grid.classList.remove('hidden');
 
     if (q) {
+      const qctx = makeRoadQueryContext(q);
       const matchedShifts = state.shifts.filter(function (s) {
-        return normalizeText(s.name).includes(normQ);
+        return shiftMatchesQuery(s, qctx);
       }).slice(0, 6);
       if (matchedShifts.length > 0) {
         shortcutBar.innerHTML =
@@ -1171,7 +1202,7 @@
       shortcutBar.classList.add('hidden');
     }
 
-    const ctx = { q: q, normQ: normQ, normCodeQ: normCodeQ };
+    const ctx = makeRoadQueryContext(q);
     const filtered = state.roads.filter(function (r) { return roadMatches(r, ctx, false); });
     if (q) {
       filtered.sort(function (a, b) {
