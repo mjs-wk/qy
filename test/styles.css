@@ -3679,3 +3679,15 @@ textarea {
   font-weight: 800;
   vertical-align: 2px;
 }
+
+/* 起訖、開單時間、收費費率 */
+.road-info-line { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--text-sub); }
+.road-info-line .ri-range { flex-basis: 100%; }
+.road-info-line .ri-hours { font-variant-numeric: tabular-nums; }
+.road-info-line .ri-fee { font-weight: 700; color: var(--text-main); }
+.road-info { margin: 14px 0 0; border-top: 1px solid var(--border); }
+.road-info > div { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.road-info dt { flex: 0 0 5em; font-size: 14px; color: var(--text-sub); }
+.road-info dd { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.road-info dd.ri-none { font-weight: 400; color: var(--text-muted); }
+.ri-source { margin: 8px 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }

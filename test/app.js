@@ -1248,6 +1248,7 @@
               '<span>' + icon('pin') + ' ' + highlightText(r.zoneName || '未分類', q) + '</span>' +
               '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
             '</div>' +
+            roadInfoLine(r, 'road-info-line') +
             note +
           '</div>' +
           '<div class="row-days">' + dayDots + '</div>' +
@@ -1413,6 +1414,43 @@
     card.classList.remove('hidden');
   }
 
+  // 起訖、開單時間、費率：試算表有填就用試算表（range / hours / fee），
+  // 沒填的開單時間和費率，用停管處公開資料依路段代號補上。
+  function roadInfo(r) {
+    const pub = window.OFFICIAL_RATES || { roads: {} };
+    const code = normalizeCode(r.code);
+    const hit = Object.prototype.hasOwnProperty.call(pub.roads, code) ? pub.roads[code] : null;
+    const isBig = r.vehicleLabel === '大車' || /大車/.test(r.name || '');
+    const ref = hit && isBig === Boolean(hit[2]) ? hit : null; // 大車格與小車格費率不同，不混用
+    const text = function (v) { return String(v || '').trim(); };
+    return {
+      range: text(r.range) || text((window.ROAD_RANGES || {})[code]),
+      hours: text(r.hours) || (ref ? ref[1] : ''),
+      fee: text(r.fee) || (ref ? ref[0] : ''),
+      fromPublic: Boolean(ref) && (!text(r.hours) || !text(r.fee)),
+      publicDate: pub.date || ''
+    };
+  }
+
+  function roadInfoLine(r, cls) {
+    const f = roadInfo(r);
+    if (!f.range && !f.hours && !f.fee) return '';
+    return '<div class="' + cls + '">' +
+      (f.range ? '<span class="ri-range">' + escapeHtml(f.range) + '</span>' : '') +
+      (f.hours ? '<span class="ri-hours">' + escapeHtml(f.hours) + '</span>' : '') +
+      (f.fee ? '<span class="ri-fee">' + escapeHtml(f.fee) + '</span>' : '') +
+    '</div>';
+  }
+
+  function roadInfoTable(r) {
+    const f = roadInfo(r);
+    const row = function (label, val) {
+      return '<div><dt>' + label + '</dt><dd' + (val ? '' : ' class="ri-none"') + '>' + (val ? escapeHtml(val) : '尚無資料') + '</dd></div>';
+    };
+    return '<dl class="road-info">' + row('起訖', f.range) + row('開單時間', f.hours) + row('收費費率', f.fee) + '</dl>' +
+      (f.fromPublic ? '<p class="ri-source">開單時間、費率取自停管處公開資料（' + escapeHtml(f.publicDate) + '），以現場告示為準</p>' : '');
+  }
+
   function roadDetailHtml(r) {
     const byDay = roadShiftsByDay(r);
     const daysHtml = DAY_ORDER.map(function (d) {
@@ -1446,6 +1484,7 @@
           '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
         '</div>' +
       '</div>' +
+      roadInfoTable(r) +
       notes +
       '<div class="detail-section-title">排入的班別</div>' +
       '<div class="detail-days">' + daysHtml + '</div>' +
@@ -1493,6 +1532,7 @@
               noteTag +
             '</div>' +
             '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
+            roadInfoLine(r, 'road-info-line') +
           '</div>' +
           '<div class="stop-codes">' + codesHtml + '</div>' +
         '</div>'

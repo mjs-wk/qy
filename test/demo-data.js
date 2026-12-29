@@ -7,11 +7,11 @@
   Storage.prototype.removeItem = function (k) { delete mem[k]; };
 
   var roads = [
-    { id: 'r1', code: '4055Z00', name: '示範一街', zoneCode: '0C500', zoneName: '甲地區', note: '週六不收費' },
+    { id: 'r1', code: '4055Z00', name: '示範一街', zoneCode: '0C500', zoneName: '甲地區', note: '週六不收費', range: '示範二路～示範三路', hours: '09:00–17:00', fee: '30元' },
     { id: 'r2', code: '40250AO', name: '示範二路', zoneCode: '0C500', zoneName: '甲地區', note: '' },
     { id: 'r3', code: '40250B0', name: '示範三路一段', zoneCode: '0C500', zoneName: '甲地區', note: '' },
     { id: 'r4', code: '4061A00', name: '示範四街(機車)', zoneCode: '0C500', zoneName: '甲地區', note: '' },
-    { id: 'r5', code: '1011A00', name: '示範五街一段', zoneCode: '0A100', zoneName: '乙地區', note: '' },
+    { id: 'r5', code: '1011A00', name: '示範五街一段', zoneCode: '0A100', zoneName: '乙地區', note: '', range: '示範六路～示範七街', hours: '09:00–21:00', fee: '50元' },
     { id: 'r6', code: '1012B00', name: '示範六路(大車)', zoneCode: '0A100', zoneName: '乙地區', note: '早上 7 點前不收費' },
     { id: 'r7', code: '1015O00', name: '示範七街', zoneCode: '0A100', zoneName: '乙地區', note: '' },
     { id: 'r8', code: '2201A00', name: '示範八路二段', zoneCode: '0F200', zoneName: '丙地區', note: '' },
