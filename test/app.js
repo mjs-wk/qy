@@ -1753,7 +1753,7 @@
             '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
             roadInfoLine(r, 'road-info-line') +
           '</div>' +
-          '<div class="stop-codes">' + codesHtml + '</div>' +
+          '<div class="stop-codes">' + codesHtml + (state.editMode ? item.matchedRoads.map(editRoadBtn).join('') : '') + '</div>' +
         '</div>'
       );
     }).join('');
@@ -1861,7 +1861,7 @@
     if (el) { el.textContent = ''; el.classList.add('hidden'); }
   }
 
-  function openRoadDrawer(road) {
+  function openRoadDrawer(road, focusId) {
     clearFormError('rfSaveError');
     const isEdit = Boolean(road);
     document.getElementById('roadDrawerTitle').textContent = isEdit ? '編輯路段' : '新增路段';
@@ -1908,7 +1908,8 @@
       if (infoOn) state.editingRoadSnapshot.push(String(road.range || '').trim(), String(road.hours || '').trim(), String(road.fee || '').trim());
       if (allLinked.length > 0) {
         const labels = allLinked.map(function (s) { return s.dayType + ' ' + s.name; }).join('、');
-        linkedBox.innerHTML = '<strong>📋 目前關聯班別（' + allLinked.length + ' 個）</strong>' + escapeHtml(labels);
+        linkedBox.innerHTML = '<strong>這條路有 ' + allLinked.length + ' 個班別在用，改了會一起變</strong>' + escapeHtml(labels) +
+          (allLinked.length > 1 ? '<br>只有其中一班跑部分路段時，請改填該班別的「本班範圍／備註」，不要改這裡的起訖。' : '');
         linkedBox.classList.remove('hidden');
       } else {
         linkedBox.classList.add('hidden');
@@ -1924,7 +1925,7 @@
     document.getElementById('rfRenameWarn').classList.add('hidden');
 
     document.getElementById('roadDrawerBackdrop').classList.remove('hidden');
-    setTimeout(function () { document.getElementById('rfName').focus(); }, 60);
+    setTimeout(function () { document.getElementById(focusId && roadInfoEditable() ? focusId : 'rfName').focus(); }, 60);
   }
 
   function flushPendingRemoteSync() {
@@ -1993,6 +1994,7 @@
       }
       persistCache();
       renderAll();
+      if (!document.getElementById('shiftDrawerBackdrop').classList.contains('hidden')) renderVisualStops();
       closeRoadDrawer();
       showToast(id ? '✅ 已更新路段並寫入 Google 試算表' : '✅ 已新增路段並寫入 Google 試算表', 'success');
     } catch (err) {
@@ -2030,7 +2032,8 @@
       .filter(function (st) { return st.name && st.name.trim(); })
       .map(function (st) {
         let out = (st.regionPrefix || '') + st.name.trim();
-        if (st.note && st.note.trim()) out += '【' + st.note.trim() + '】';
+        const note = String(st.note || '').replace(/[【】]/g, '').trim();
+        if (note) out += '【' + note + '】';
         return out;
       })
       .join('+');
@@ -2098,6 +2101,9 @@
     document.getElementById('shiftTextEditor').classList.toggle('hidden', mode !== 'text');
   }
 
+  function editRoadBtn(r) {
+    return '<button type="button" class="edit-road-btn" data-edit-road="' + escapeHtml(r.id) + '" data-focus="rfRange" aria-label="改路段 ' + escapeHtml(r.name) + '">改路段</button>';
+  }
   function renderVisualStops() {
     const listEl = document.getElementById('visualStopsList');
     if (state.visualStops.length === 0) {
@@ -2108,9 +2114,11 @@
     listEl.innerHTML = state.visualStops.map(function (st, idx) {
       const expanded = expandMultiRoads(st.name);
       const codes = [];
+      const roads = [];
       let ok = true;
       expanded.forEach(function (en) {
         const m = matchRoadByName(en, normMap, '');
+        m.forEach(function (r) { if (!roads.includes(r)) roads.push(r); });
         if (m.length > 0) codes.push(m[0].code);
         else ok = false;
       });
@@ -2124,11 +2132,15 @@
           '<div class="stop-name-wrap">' +
             '<input type="text" class="stop-name-input" data-stop-name-idx="' + idx + '" value="' + escapeHtml(st.name) + '" />' +
             stHtml +
+            roads.map(function (r) {
+              return '<div class="stop-road"><span>' + (roads.length > 1 ? escapeHtml(r.code) + '　' : '') + '起訖：' + escapeHtml(roadInfo(r).range || '尚無資料') + '</span>' + editRoadBtn(r) + '</div>';
+            }).join('') +
           '</div>' +
-          '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="單站備註（選填）" />' +
           '<div class="stop-row-btns">' +
-            '<button type="button" data-remove-stop="' + idx + '" title="移除此路段">✕</button>' +
+            '<button type="button" data-remove-stop="' + idx + '" title="移除此路段" aria-label="移除此路段">✕</button>' +
           '</div>' +
+          '<label class="stop-note-field"><span>本班範圍／備註</span>' +
+            '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="只有本班適用，例如：只到桂林路" /></label>' +
         '</div>'
       );
     }).join('');
@@ -2730,7 +2742,7 @@
       const editRoad = e.target.closest('[data-edit-road]');
       if (editRoad) {
         const r = state.roads.find(function (x) { return x.id === editRoad.dataset.editRoad; });
-        if (r) openRoadDrawer(r);
+        if (r) openRoadDrawer(r, editRoad.dataset.focus);
         return;
       }
 
@@ -2973,7 +2985,10 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (state.detail && !isAnyDrawerOpen()) closeDetail();
-        closeRoadDrawer();
+        if (!document.getElementById('roadDrawerBackdrop').classList.contains('hidden')) {
+          closeRoadDrawer(); // 從班別打開的，關掉後回到班別
+          return;
+        }
         closeShiftDrawer();
         closeSettingsModal();
         closeLogsModal();

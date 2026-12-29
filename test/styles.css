@@ -3765,3 +3765,16 @@ html { background: var(--bg-page); }
 .tag-pick button.on[data-tag-type="機車"] { background: #6a3d9a; border-color: #6a3d9a; color: #fff; }
 .tag-pick button.on[data-tag-type="地磁"] { background: var(--sign); border-color: #b98700; color: #19202c; }
 .tag-pick button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
+
+/* 班別裡直接改路段；本班範圍／備註 */
+#roadDrawerBackdrop { z-index: 110; }
+.edit-road-btn { min-height: 34px; padding: 4px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.edit-road-btn:hover { background: var(--primary-soft); border-color: var(--primary-border); }
+.edit-road-btn:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
+.stop .stop-codes { flex-direction: column; align-items: flex-end; gap: 6px; }
+.visual-stop-row { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 8px; }
+.stop-road { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding-left: 4px; font-size: 13.5px; line-height: 1.45; color: var(--text-sub); }
+.stop-road > span { min-width: 0; }
+.stop-note-field { grid-column: 2 / 4; display: block; margin: 0; }
+.stop-note-field > span { display: block; margin: 0 0 4px 4px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
+.stop-note-field .stop-note-input { width: 100%; box-sizing: border-box; }
