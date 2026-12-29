@@ -1416,6 +1416,66 @@
 
   // 起訖、開單時間、費率：試算表有填就用試算表（range / hours / fee），
   // 沒填的開單時間和費率，用停管處公開資料依路段代號補上。
+  // 收費星期與開單時間存在同一欄：「週一～週五 09:00–17:00」，看不懂的寫法原文保留
+  const WEEK_CHARS = '一二三四五六日';
+  function daysText(days) {
+    if (days.length === 7) return '每天';
+    const name = function (d) { return '週' + WEEK_CHARS[d - 1]; };
+    const runs = [];
+    days.forEach(function (d) {
+      const last = runs[runs.length - 1];
+      if (last && d === last[last.length - 1] + 1) last.push(d); else runs.push([d]);
+    });
+    return runs.map(function (r) {
+      return r.length >= 3 ? name(r[0]) + '～' + name(r[r.length - 1]) : r.map(name).join('、');
+    }).join('、');
+  }
+  function parseHours(text) {
+    const raw = String(text || '').trim();
+    const m = raw.match(/^(每天|週[一二三四五六日](?:\s*[～~\-到至、]\s*週?[一二三四五六日])*)(?:\s+([\s\S]*))?$/);
+    if (!m) return { days: [], time: raw };
+    if (m[1] === '每天') return { days: [1, 2, 3, 4, 5, 6, 7], time: m[2] || '' };
+    const on = {};
+    let prev = 0;
+    let link = false;
+    for (const ch of m[1]) {
+      const d = WEEK_CHARS.indexOf(ch) + 1;
+      if (d) {
+        if (link && prev > d) return { days: [], time: raw }; // 例如「週六～週一」跨週，照原文顯示
+        for (let i = link ? prev : d; i <= d; i++) on[i] = true;
+        prev = d;
+        link = false;
+      } else if ('～~-到至'.indexOf(ch) !== -1) link = true;
+    }
+    return { days: Object.keys(on).map(Number).sort(), time: m[2] || '' };
+  }
+  function renderFeeDays() {
+    const days = state.feeDays || [];
+    document.querySelectorAll('#rfDays [data-day]').forEach(function (b) {
+      const on = days.indexOf(Number(b.dataset.day)) !== -1;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    const note = document.getElementById('rfNote').value;
+    const clash = /週六不收費/.test(note) && days.indexOf(6) !== -1;
+    document.getElementById('rfDaysText').textContent = (days.length ? '會顯示：' + daysText(days) : '尚未選擇') +
+      (clash ? '。備註寫著「週六不收費」，請確認哪個才對' : '');
+    document.getElementById('btnClearDays').classList.toggle('hidden', !days.length);
+  }
+  // 只選了一天時再點另一天，會連成「幾到幾」；之後可逐天增減
+  function tapFeeDay(d) {
+    const days = state.feeDays || [];
+    if (days.length === 1 && days[0] !== d) {
+      state.feeDays = [];
+      for (let i = Math.min(days[0], d); i <= Math.max(days[0], d); i++) state.feeDays.push(i);
+    } else if (days.indexOf(d) !== -1) {
+      state.feeDays = days.filter(function (x) { return x !== d; });
+    } else {
+      state.feeDays = days.concat(d).sort();
+    }
+    renderFeeDays();
+  }
+
   // 後端有起訖等三欄（Code.gs v3 以上）才開放編輯，避免舊後端看似存成功卻沒寫入
   function roadInfoEditable() {
     return state.roads.some(function (r) { return typeof r.range === 'string'; });
@@ -1434,11 +1494,13 @@
     const pub = publicRate(r);
     const ref = pub.ref;
     const text = function (v) { return String(v || '').trim(); };
+    const own = parseHours(r.hours);
     return {
       range: text(r.range),
-      hours: text(r.hours) || (ref ? ref[1] : ''),
+      days: own.days.length ? daysText(own.days) : '',
+      hours: own.time || (ref ? ref[1] : ''),
       fee: text(r.fee) || (ref ? ref[0] : ''),
-      fromPublic: Boolean(ref) && (!text(r.hours) || !text(r.fee)),
+      fromPublic: Boolean(ref) && (!own.time || !text(r.fee)),
       publicDate: pub.date
     };
   }
@@ -1490,9 +1552,10 @@
 
   function roadInfoLine(r, cls) {
     const f = roadInfo(r);
-    if (!f.range && !f.hours && !f.fee) return '';
+    if (!f.range && !f.days && !f.hours && !f.fee) return '';
     return '<div class="' + cls + '">' +
       (f.range ? '<span class="ri-range">' + escapeHtml(f.range) + '</span>' : '') +
+      (f.days ? '<span class="ri-days">' + escapeHtml(f.days) + '</span>' : '') +
       (f.hours ? '<span class="ri-hours">' + escapeHtml(f.hours) + '</span>' : '') +
       (f.fee ? '<span class="ri-fee">' + escapeHtml(f.fee) + (feeUnitUnknown(f.fee) ? ' <span class="ri-unsure">未確認計時或計次</span>' : '') + '</span>' : '') +
     '</div>';
@@ -1503,7 +1566,7 @@
     const row = function (label, val) {
       return '<div><dt>' + label + '</dt><dd' + (val ? '' : ' class="ri-none"') + '>' + (val ? escapeHtml(val) : '尚無資料') + '</dd></div>';
     };
-    return '<dl class="road-info">' + row('起訖', f.range) + row('開單時間', f.hours) + row('收費費率', f.fee) + '</dl>' +
+    return '<dl class="road-info">' + row('起訖', f.range) + row('收費星期', f.days) + row('開單時間', f.hours) + row('收費費率', f.fee) + '</dl>' +
       (feeUnitUnknown(f.fee) ? '<p class="ri-source ri-unsure">這條路還沒確認是計時還是計次</p>' : '') +
       (f.fromPublic ? '<p class="ri-source">開單時間、費率取自停管處公開資料（' + escapeHtml(f.publicDate) + '），以現場告示為準</p>' : '');
   }
@@ -1716,7 +1779,10 @@
     document.getElementById('rfInfoOff').classList.toggle('hidden', infoOn);
     const pubRef = isEdit ? publicRate(road).ref : null;
     document.getElementById('rfRange').value = isEdit ? (road.range || '') : '';
-    document.getElementById('rfHours').value = isEdit ? (road.hours || '') : '';
+    const ownHours = parseHours(isEdit ? road.hours : '');
+    state.feeDays = ownHours.days;
+    document.getElementById('rfHours').value = ownHours.time;
+    renderFeeDays();
     const fee = parseFee(isEdit ? road.fee : '');
     document.getElementById('rfFeeType').value = fee.type;
     document.getElementById('rfFee').value = fee.value;
@@ -1804,7 +1870,7 @@
     };
     if (!document.getElementById('rfInfoBox').classList.contains('hidden')) {
       payload.range = document.getElementById('rfRange').value.trim();
-      payload.hours = document.getElementById('rfHours').value.trim();
+      payload.hours = [daysText(state.feeDays || []), document.getElementById('rfHours').value.trim()].filter(Boolean).join(' ');
       const fee = readFeeInput();
       if (fee.error) {
         showFormError('rfSaveError', fee.error);
@@ -2265,6 +2331,12 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    document.getElementById('rfDays').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-day]');
+      if (b) tapFeeDay(Number(b.dataset.day));
+    });
+    document.getElementById('btnClearDays').addEventListener('click', function () { state.feeDays = []; renderFeeDays(); });
+    document.getElementById('rfNote').addEventListener('input', renderFeeDays);
     document.getElementById('rfFeeType').addEventListener('change', function () { syncFeeInput(true); });
     // 頂部兩分頁 & 編輯切換 & 重新同步
     document.querySelectorAll('.mode-tab').forEach(function (btn) {
