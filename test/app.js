@@ -1416,19 +1416,30 @@
 
   // 起訖、開單時間、費率：試算表有填就用試算表（range / hours / fee），
   // 沒填的開單時間和費率，用停管處公開資料依路段代號補上。
-  function roadInfo(r) {
+  // 後端有起訖等三欄（Code.gs v3 以上）才開放編輯，避免舊後端看似存成功卻沒寫入
+  function roadInfoEditable() {
+    return state.roads.some(function (r) { return typeof r.range === 'string'; });
+  }
+
+  function publicRate(r) {
     const pub = window.OFFICIAL_RATES || { roads: {} };
     const code = normalizeCode(r.code);
     const hit = Object.prototype.hasOwnProperty.call(pub.roads, code) ? pub.roads[code] : null;
     const isBig = r.vehicleLabel === '大車' || /大車/.test(r.name || '');
     const ref = hit && isBig === Boolean(hit[2]) ? hit : null; // 大車格與小車格費率不同，不混用
+    return { ref: ref, date: pub.date || '' };
+  }
+
+  function roadInfo(r) {
+    const pub = publicRate(r);
+    const ref = pub.ref;
     const text = function (v) { return String(v || '').trim(); };
     return {
-      range: text(r.range) || text((window.ROAD_RANGES || {})[code]),
+      range: text(r.range),
       hours: text(r.hours) || (ref ? ref[1] : ''),
       fee: text(r.fee) || (ref ? ref[0] : ''),
       fromPublic: Boolean(ref) && (!text(r.hours) || !text(r.fee)),
-      publicDate: pub.date || ''
+      publicDate: pub.date
     };
   }
 
@@ -1654,6 +1665,15 @@
     document.getElementById('rfName').value = isEdit ? road.name : '';
     document.getElementById('rfVehicle').value = isEdit ? road.vehicleLabel : '汽車';
     document.getElementById('rfNote').value = isEdit ? (road.note || '') : '';
+    const infoOn = roadInfoEditable();
+    document.getElementById('rfInfoBox').classList.toggle('hidden', !infoOn);
+    const pubRef = isEdit ? publicRate(road).ref : null;
+    document.getElementById('rfRange').value = isEdit ? (road.range || '') : '';
+    document.getElementById('rfHours').value = isEdit ? (road.hours || '') : '';
+    document.getElementById('rfFee').value = isEdit ? (road.fee || '') : '';
+    document.getElementById('rfHours').placeholder = pubRef ? pubRef[1] : '例如：09:00–17:00';
+    document.getElementById('rfFee').placeholder = pubRef ? pubRef[0] : '例如：30元';
+    document.getElementById('rfInfoHint').classList.toggle('hidden', !pubRef);
 
     const linkedBox = document.getElementById('rfLinkedShiftsBox');
     if (isEdit) {
@@ -1668,6 +1688,7 @@
         String(road.vehicleLabel || '汽車').trim(),
         String(road.note || '').trim()
       ];
+      if (infoOn) state.editingRoadSnapshot.push(String(road.range || '').trim(), String(road.hours || '').trim(), String(road.fee || '').trim());
       if (allLinked.length > 0) {
         const labels = allLinked.map(function (s) { return s.dayType + ' ' + s.name; }).join('、');
         linkedBox.innerHTML = '<strong>📋 目前關聯班別（' + allLinked.length + ' 個）</strong>' + escapeHtml(labels);
@@ -1729,6 +1750,11 @@
       note: document.getElementById('rfNote').value.trim(),
       expectedSnapshot: id ? state.editingRoadSnapshot : null
     };
+    if (!document.getElementById('rfInfoBox').classList.contains('hidden')) {
+      payload.range = document.getElementById('rfRange').value.trim();
+      payload.hours = document.getElementById('rfHours').value.trim();
+      payload.fee = document.getElementById('rfFee').value.trim();
+    }
 
     clearFormError('rfSaveError');
     const btn = document.getElementById('btnSaveRoad');

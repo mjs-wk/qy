@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&amp;text=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-%2B()&amp;display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261229a" />
+  <link rel="stylesheet" href="./styles.css?v=20261229b" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -314,6 +314,25 @@
         <div class="info-callout hidden" id="rfLinkedShiftsBox"></div>
         <div class="warn-callout hidden" id="rfRenameWarn"></div>
 
+        <!-- 起訖、開單時間、收費費率：後端支援時才顯示 -->
+        <div class="hidden" id="rfInfoBox">
+          <div class="form-group">
+            <label for="rfRange">起訖（選填）</label>
+            <input type="text" id="rfRange" maxlength="200" placeholder="例如：成都路～桂林路" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="rfHours">開單時間（選填）</label>
+              <input type="text" id="rfHours" maxlength="200" />
+            </div>
+            <div class="form-group">
+              <label for="rfFee">收費費率（選填）</label>
+              <input type="text" id="rfFee" maxlength="200" />
+            </div>
+          </div>
+          <p class="ri-source hidden" id="rfInfoHint">開單時間、費率留空時，會顯示停管處公開資料（欄位裡的淺色字）。</p>
+        </div>
+
         <div class="form-group">
           <label for="rfNote">備註 / 注意事項（選填）</label>
           <input type="text" id="rfNote" placeholder="例如：週六不收費、智慧柱不開單、汽車計次..." />
@@ -498,8 +517,8 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261229a"></script>
-  <script src="./official-rates.js?v=20261229a"></script>
-  <script src="./app.js?v=20261229a"></script>
+  <script src="./config.js?v=20261229b"></script>
+  <script src="./official-rates.js?v=20261229b"></script>
+  <script src="./app.js?v=20261229b"></script>
 </body>
 </html>

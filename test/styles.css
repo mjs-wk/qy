@@ -3691,3 +3691,5 @@ textarea {
 .road-info dd { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
 .road-info dd.ri-none { font-weight: 400; color: var(--text-muted); }
 .ri-source { margin: 8px 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+#rfInfoBox:not(.hidden) { display: flex; flex-direction: column; gap: 16px; }
+#rfInfoBox .ri-source { margin: -6px 0 0; }
