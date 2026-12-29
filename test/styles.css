@@ -3784,3 +3784,5 @@ html { background: var(--bg-page); }
 .stop-area:first-child { margin-top: 4px; }
 .stop-area span { font-size: 13px; font-weight: 600; color: var(--text-sub); }
 .stop:has(+ .stop-area) { border-bottom: none; }
+
+#confirmModalBackdrop { z-index: 120; }

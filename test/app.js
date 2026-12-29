@@ -1936,6 +1936,7 @@
     document.getElementById('rfRenameWarn').classList.add('hidden');
 
     document.getElementById('roadDrawerBackdrop').classList.remove('hidden');
+    state.roadFormStart = editFormState('road');
     setTimeout(function () { document.getElementById(focusId && roadInfoEditable() ? focusId : 'rfName').focus(); }, 60);
   }
 
@@ -1946,6 +1947,27 @@
       state.pendingRemoteSummary = '';
       apiFetchAll(true, { fromRemoteChange: true, summary: sum });
     }
+  }
+
+  // ---- 防止編輯到一半不小心關掉 ----
+  function editFormState(kind) {
+    const form = document.getElementById(kind + 'DrawerBackdrop');
+    const vals = Array.from(form.querySelectorAll('input[id], select[id]'))
+      .filter(function (el) { return el.id !== 'routeRoadPickerInput'; })
+      .map(function (el) { return el.value; });
+    if (kind === 'road') vals.push(state.feeDays);
+    else vals.push(state.editShiftTags, state.shiftEditorMode === 'visual' ? serializeVisualStops(state.visualStops) : document.getElementById('sfRouteText').value.trim());
+    return JSON.stringify(vals);
+  }
+  function isDrawerDirty(kind) {
+    return !document.getElementById(kind + 'DrawerBackdrop').classList.contains('hidden') && editFormState(kind) !== state[kind + 'FormStart'];
+  }
+  // 關閉、取消、Esc 都走這裡：有改過才詢問，沒改過直接關
+  function requestCloseDrawer(kind) {
+    const close = kind === 'road' ? closeRoadDrawer : closeShiftDrawer;
+    if (document.getElementById(kind + 'DrawerBackdrop').classList.contains('hidden')) return;
+    if (!isDrawerDirty(kind)) { close(); return; }
+    openConfirm('還沒儲存', '剛才改的' + (kind === 'road' ? '路段' : '班別') + '內容還沒存進試算表，要放棄嗎？', close, '放棄修改', '繼續編輯');
   }
 
   function closeRoadDrawer() {
@@ -2077,6 +2099,7 @@
     document.getElementById('routeRoadPickerInput').value = '';
     document.getElementById('routeRoadPickerDropdown').classList.add('hidden');
     document.getElementById('shiftDrawerBackdrop').classList.remove('hidden');
+    state.shiftFormStart = editFormState('shift');
   }
 
   function renderShiftTagPicker(autoMotor) {
@@ -2338,7 +2361,9 @@
     }
   }
 
-  function openConfirm(title, msg, cb) {
+  function openConfirm(title, msg, cb, okLabel, cancelLabel) {
+    document.getElementById('btnDoConfirm').textContent = okLabel || '確認刪除';
+    document.getElementById('btnCancelConfirm').textContent = cancelLabel || '取消';
     document.getElementById('confirmModalTitle').textContent = title;
     document.getElementById('confirmModalMsg').textContent = msg;
     state.confirmCallback = cb;
@@ -2468,6 +2493,10 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    // 重新整理或離開網頁前，有沒存的內容就讓瀏覽器提醒
+    window.addEventListener('beforeunload', function (e) {
+      if (isDrawerDirty('road') || isDrawerDirty('shift')) { e.preventDefault(); e.returnValue = ''; }
+    });
     document.getElementById('sfTags').addEventListener('click', function (e) {
       const b = e.target.closest('[data-tag-type]');
       if (!b) return;
@@ -2833,15 +2862,15 @@
     topBtn.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-    document.getElementById('btnCloseRoadDrawer').addEventListener('click', closeRoadDrawer);
-    document.getElementById('btnCancelRoadDrawer').addEventListener('click', closeRoadDrawer);
-    document.getElementById('roadDrawerBackdrop').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeRoadDrawer(); });
+    document.getElementById('btnCloseRoadDrawer').addEventListener('click', function () { requestCloseDrawer('road'); });
+    document.getElementById('btnCancelRoadDrawer').addEventListener('click', function () { requestCloseDrawer('road'); });
+    // 點旁邊空白處不關閉，避免編輯到一半誤觸
 
     // 班別抽屜事件
     document.getElementById('shiftForm').addEventListener('submit', handleSaveShift);
-    document.getElementById('btnCloseShiftDrawer').addEventListener('click', closeShiftDrawer);
-    document.getElementById('btnCancelShiftDrawer').addEventListener('click', closeShiftDrawer);
-    document.getElementById('shiftDrawerBackdrop').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeShiftDrawer(); });
+    document.getElementById('btnCloseShiftDrawer').addEventListener('click', function () { requestCloseDrawer('shift'); });
+    document.getElementById('btnCancelShiftDrawer').addEventListener('click', function () { requestCloseDrawer('shift'); });
+    // 點旁邊空白處不關閉，避免編輯到一半誤觸
     document.getElementById('shiftEditorModeTabs').addEventListener('click', function (e) {
       const b = e.target.closest('[data-mode]');
       if (b) setShiftEditorMode(b.dataset.mode);
@@ -2996,11 +3025,16 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (state.detail && !isAnyDrawerOpen()) closeDetail();
+        if (!document.getElementById('confirmModalBackdrop').classList.contains('hidden')) { closeConfirm(); return; }
+        pickerDd.classList.add('hidden');
         if (!document.getElementById('roadDrawerBackdrop').classList.contains('hidden')) {
-          closeRoadDrawer(); // 從班別打開的，關掉後回到班別
+          requestCloseDrawer('road'); // 從班別打開的，關掉後回到班別
           return;
         }
-        closeShiftDrawer();
+        if (!document.getElementById('shiftDrawerBackdrop').classList.contains('hidden')) {
+          requestCloseDrawer('shift');
+          return;
+        }
         closeSettingsModal();
         closeLogsModal();
         closeConfirm();
