@@ -1713,6 +1713,7 @@
     document.getElementById('rfNote').value = isEdit ? (road.note || '') : '';
     const infoOn = roadInfoEditable();
     document.getElementById('rfInfoBox').classList.toggle('hidden', !infoOn);
+    document.getElementById('rfInfoOff').classList.toggle('hidden', infoOn);
     const pubRef = isEdit ? publicRate(road).ref : null;
     document.getElementById('rfRange').value = isEdit ? (road.range || '') : '';
     document.getElementById('rfHours').value = isEdit ? (road.hours || '') : '';
