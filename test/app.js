@@ -403,6 +403,33 @@
     return matches;
   }
 
+  // 班別類型標籤：存在班別備註最前面，例如「#地磁 空車單自己開」
+  const SHIFT_TAGS = ['機車', '地磁'];
+  function parseShiftNote(note) {
+    let text = String(note || '').trim();
+    const tags = [];
+    let m;
+    while ((m = text.match(/^[#＃](機車|地磁)(?=\s|[#＃]|$)\s*/))) {
+      if (!tags.includes(m[1])) tags.push(m[1]);
+      text = text.slice(m[0].length);
+    }
+    return { tags: tags, text: text };
+  }
+  function buildShiftNote(tags, text) {
+    return SHIFT_TAGS.filter(function (t) { return tags.includes(t); }).map(function (t) { return '#' + t; }).concat(text || []).join(' ');
+  }
+  // 沒有手動選類型時：過半路段是機車格，就標機車
+  function isMostlyMotor(s) {
+    const cars = (s.parsedItems || []).filter(function (it) { return it.matchedRoads.length; });
+    const motor = cars.filter(function (it) { return it.matchedRoads[0].vehicleLabel === '機車'; });
+    return cars.length > 0 && motor.length > cars.length / 2;
+  }
+  function shiftTagsHtml(s) {
+    return (s && s.tags || []).map(function (t) {
+      return '<span class="shift-tag ' + (t === '機車' ? 'motor' : 'geo') + '">' + t + '</span>';
+    }).join('');
+  }
+
   function rebuildRelationships() {
     const zoneMap = new Map();
     const normRoadMap = buildNormRoadMap();
@@ -472,6 +499,9 @@
       });
 
       s.areasSummary = Array.from(areaNames);
+      const parsedNote = parseShiftNote(s.note);
+      s.noteText = parsedNote.text;
+      s.tags = parsedNote.tags.length ? parsedNote.tags : (isMostlyMotor(s) ? ['機車'] : []);
     });
   }
 
@@ -1240,7 +1270,7 @@
         return '<span class="day-dot ' + d.key + '" title="' + d.label + ' ' + byDay[d.key].length + ' 個班別">' + d.short + '<b>' + byDay[d.key].length + '</b></span>';
       }).join('') || '<span class="day-dot none">無班別</span>';
       const note = r.derivedNotes.length
-        ? '<div class="row-note">' + icon('info') + ' ' + highlightText(labeledNotes(r).join(' / '), q) + '</div>'
+        ? '<div class="row-note">' + icon('info') + ' <span>' + highlightText(labeledNotes(r).join(' / '), q) + '</span></div>'
         : '';
       return (
         '<div class="row road-row' + (r.id === selectedId ? ' selected' : '') + '" data-open-road="' + escapeHtml(r.id) + '" role="button" tabindex="0">' +
@@ -1306,7 +1336,7 @@
       if (state.shiftDay !== 'all' && dayKeyOf(s.dayType) !== state.shiftDay) return false;
       if (q) {
         const hitName = normalizeText(s.name).includes(normQ);
-        const hitNote = normalizeText(s.note).includes(normQ);
+        const hitNote = normalizeText(s.tags.join(' ') + ' ' + s.noteText).includes(normQ);
         const hitRoute = normalizeText(s.routeContent).includes(normQ);
         const hitCode = s.parsedItems.some(function (item) {
           return item.matchedRoads.some(function (r) { return r.normCode.includes(normalizeCode(q)); });
@@ -1344,10 +1374,10 @@
             '<div class="row shift-row' + (s.id === selectedId ? ' selected' : '') + '" data-open-shift="' + escapeHtml(s.id) + '" role="button" tabindex="0">' +
               '<span class="shift-name ' + d.key + '">' + highlightText(s.name, q) + '</span>' +
               '<div class="row-main">' +
-                '<div class="row-meta">' +
+                '<div class="row-meta">' + shiftTagsHtml(s) +
                   (areas.length ? '<span>' + icon('pin') + ' ' + escapeHtml(areas.join('、')) + '</span>' : '<span>未對照地區</span>') +
                 '</div>' +
-                (s.note ? '<div class="row-note">' + icon('info') + ' ' + highlightText(s.note, q) + '</div>' : '') +
+                (s.noteText ? '<div class="row-note">' + icon('info') + ' <span>' + highlightText(s.noteText, q) + '</span></div>' : '') +
               '</div>' +
               '<span class="row-count">' + (s.parsedItems || []).length + ' 路段</span>' +
               CHEVRON +
@@ -1642,13 +1672,13 @@
       const items = byDay[d.key];
       const pills = items.length
         ? items.map(function (s) {
-            return '<button type="button" class="shift-pill ' + d.key + '" data-jump-shift="' + escapeHtml(s.id) + '" data-hl-road="' + escapeHtml(r.name) + '">' + escapeHtml(s.name) + '</button>';
+            return '<button type="button" class="shift-pill ' + d.key + '" data-jump-shift="' + escapeHtml(s.id) + '" data-hl-road="' + escapeHtml(r.name) + '">' + escapeHtml(s.name) + shiftTagsHtml(state.shifts.find(function (x) { return x.id === s.id; })) + '</button>';
           }).join('')
         : '<span class="no-shift-hint">無</span>';
       const lines = items.map(function (it) {
         const own = r.shiftNotes.filter(function (x) { return x.id === it.id && !common.includes(x.note); }).map(function (x) { return x.note; });
         const shift = state.shifts.find(function (x) { return x.id === it.id; });
-        const whole = shift && shift.note ? '整班：' + shift.note : '';
+        const whole = shift && shift.noteText ? '整班：' + shift.noteText : '';
         const text = [own.join('、'), whole].filter(Boolean).join('；');
         return text ? '<li><b>' + escapeHtml(it.name) + '</b><span>' + escapeHtml(text) + '</span></li>' : '';
       }).join('');
@@ -1737,12 +1767,12 @@
 
     return (
       '<div class="detail-hero">' +
-        '<div class="detail-hero-top"><span class="day-badge ' + dayClass(s.dayType) + '">' + escapeHtml(s.dayType) + '</span>' +
+        '<div class="detail-hero-top"><span class="day-badge ' + dayClass(s.dayType) + '">' + escapeHtml(s.dayType) + '</span>' + shiftTagsHtml(s) +
           '<span class="detail-sub">' + items.length + ' 路段</span></div>' +
         '<h2 class="detail-title">' + escapeHtml(s.name) + '</h2>' +
         (areas.length ? '<div class="detail-facts"><span>' + icon('pin') + ' ' + escapeHtml(areas.join('、')) + '</span></div>' : '') +
       '</div>' +
-      (s.note ? '<div class="detail-note">' + icon('info') + '<div>' + escapeHtml(s.note) + '</div></div>' : '') +
+      (s.noteText ? '<div class="detail-note">' + icon('info') + '<div>' + escapeHtml(s.noteText) + '</div></div>' : '') +
       '<div class="detail-section-title">負責路段</div>' +
       '<div class="stop-list route-' + dayClass(s.dayType) + '">' + (stopsHtml || '<div class="no-shift-hint">尚無路段</div>') + '</div>' +
       edit
@@ -2013,7 +2043,9 @@
     document.getElementById('shiftFormId').value = isEdit ? shift.id : '';
     document.getElementById('sfDayType').value = isEdit ? shift.dayType : (defaultDayType || '平日');
     document.getElementById('sfName').value = isEdit ? shift.name : '';
-    document.getElementById('sfNote').value = isEdit ? (shift.note || '') : '';
+    const parsedNote = parseShiftNote(isEdit ? shift.note : '');
+    document.getElementById('sfNote').value = parsedNote.text;
+    state.editShiftTags = parsedNote.tags;
     document.getElementById('sfRouteText').value = isEdit ? (shift.routeContent || '') : '';
     state.editingShiftSnapshot = isEdit ? [
       String(shift.dayType || '平日').trim(),
@@ -2025,11 +2057,24 @@
     state.visualStops = parseRouteToVisualStops(isEdit ? shift.routeContent : '');
     setShiftEditorMode('visual');
     renderVisualStops();
+    renderShiftTagPicker(isEdit && isMostlyMotor(shift));
     renderShiftTextPreview();
 
     document.getElementById('routeRoadPickerInput').value = '';
     document.getElementById('routeRoadPickerDropdown').classList.add('hidden');
     document.getElementById('shiftDrawerBackdrop').classList.remove('hidden');
+  }
+
+  function renderShiftTagPicker(autoMotor) {
+    if (autoMotor !== undefined) state.editShiftAutoMotor = Boolean(autoMotor);
+    const tags = state.editShiftTags || [];
+    document.querySelectorAll('#sfTags [data-tag-type]').forEach(function (b) {
+      const on = tags.includes(b.dataset.tagType);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    document.getElementById('sfTagsHint').textContent = tags.length ? '會標示：' + tags.join('、')
+      : (state.editShiftAutoMotor ? '沒選時會自動標「機車」，因為大部分是機車路段' : '沒選時不顯示標籤；大部分是機車路段的班別會自動標「機車」');
   }
 
   function closeShiftDrawer() {
@@ -2148,7 +2193,7 @@
       isSaturday: dayType === '週六',
       isSunday: dayType === '週日',
       name: document.getElementById('sfName').value.trim(),
-      note: document.getElementById('sfNote').value.trim(),
+      note: buildShiftNote(state.editShiftTags || [], document.getElementById('sfNote').value.trim()),
       routeContent: routeContent,
       expectedSnapshot: id ? state.editingShiftSnapshot : null
     };
@@ -2400,6 +2445,14 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    document.getElementById('sfTags').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-tag-type]');
+      if (!b) return;
+      const t = b.dataset.tagType;
+      const tags = state.editShiftTags || [];
+      state.editShiftTags = tags.includes(t) ? tags.filter(function (x) { return x !== t; }) : SHIFT_TAGS.filter(function (x) { return x === t || tags.includes(x); });
+      renderShiftTagPicker();
+    });
     window.addEventListener('scroll', function () { placeDetailPane(false); }, { passive: true });
     window.addEventListener('resize', function () { placeDetailPane(false); });
     if (window.ResizeObserver) {
@@ -2625,7 +2678,8 @@
         if (s) {
           const areaStr = (s.areasSummary && s.areasSummary.length) ? '・' + s.areasSummary.join('/') : '';
           const lines = ['【' + s.name + '（' + s.dayType + areaStr + '）】'];
-          if (s.note) lines.push('備註：' + s.note);
+          if (s.tags.length) lines.push('類型：' + s.tags.join('、'));
+          if (s.noteText) lines.push('備註：' + s.noteText);
           (s.parsedItems || []).forEach(function (item, idx) {
             const code = item.matchedRoads.length ? item.matchedRoads.map(function (r) { return r.code; }).join('/') : '未對照';
             const veh = item.matchedRoads.length ? '（' + item.matchedRoads[0].vehicleLabel + '）' : '';

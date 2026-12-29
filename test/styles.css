@@ -3751,3 +3751,17 @@ html { background: var(--bg-page); }
 
 .stop-area-divider, .stop-area-divider span { margin-left: 0; }
 .stop-area-divider { padding-left: 0; }
+
+/* 班別類型標籤：機車、地磁 */
+.shift-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; font-size: 13px; line-height: 1.45; font-weight: 800; white-space: nowrap; }
+.shift-tag.motor { background: #6a3d9a; color: #fff; }
+.shift-tag.geo { background: var(--sign); color: #19202c; }
+.row-meta > span.shift-tag { display: inline-flex; }
+.row-meta > span.shift-tag.motor { color: #fff; }
+.row-meta > span.shift-tag.geo { color: #19202c; }
+.shift-pill .shift-tag { margin-left: 6px; padding: 0 5px; font-size: 11.5px; }
+.tag-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tag-pick button { min-height: 44px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.tag-pick button.on[data-tag-type="機車"] { background: #6a3d9a; border-color: #6a3d9a; color: #fff; }
+.tag-pick button.on[data-tag-type="地磁"] { background: var(--sign); border-color: #b98700; color: #19202c; }
+.tag-pick button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
