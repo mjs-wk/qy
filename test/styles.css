@@ -3787,27 +3787,12 @@ html { background: var(--bg-page); }
 
 #confirmModalBackdrop { z-index: 120; }
 
-/* 前接／後接 */
-.link-edit { display: grid; gap: 12px; padding: 12px; border-radius: 10px; background: var(--bg-page); }
-.link-list { display: grid; gap: 10px; }
-.link-row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 8px; align-items: start; font-size: 15px; }
-.link-row > b, .link-empty { line-height: 38px; }
-.link-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.link-empty { color: var(--text-muted); }
-.link-chip { display: inline-flex; align-items: center; padding-left: 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); font-size: 14.5px; font-weight: 700; }
-.link-chip.old { background: transparent; border-style: dashed; }
-.link-chip.miss { color: #a61f2b; }
-.link-chip button { width: 36px; height: 36px; border: 0; background: none; color: var(--text-sub); font: inherit; cursor: pointer; }
-.link-toggle { min-height: 38px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--primary); font: inherit; font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.link-toggle.on { background: var(--bg-header); border-color: var(--bg-header); color: #fff; }
-.link-picker { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
-.link-tip { margin: 0; font-size: 14.5px; color: var(--text-sub); }
-.link-tip b { color: var(--text-main); }
-.link-roads button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
-.link-roads { display: flex; flex-wrap: wrap; gap: 6px; }
-.link-roads button.on { background: var(--sign); border-color: #b98700; color: #19202c; font-weight: 800; }
-.link-roads p { margin: 8px 0; font-size: 14.5px; color: var(--text-sub); }
-.link-edit button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
-.note-line + .note-line { margin-top: 6px; }
-.note-road { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.note-road:hover { text-decoration: underline; }
+/* 前接／後接：標在每條路上，卡片裡排最頂 */
+.stop-area.link { background: var(--bg-header); color: #fff; font-size: 16px; }
+.stop-area.link span { color: #d5dae3; }
+.stop-link { grid-column: 2 / 4; display: flex; gap: 6px; }
+.stop-link button { min-height: 38px; padding: 0 18px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.stop-link button.on { background: var(--bg-header); border-color: var(--bg-header); color: #fff; }
+.stop-link button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
+
+.visual-stops-list { max-height: none; overflow: visible; }
