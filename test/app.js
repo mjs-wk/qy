@@ -384,6 +384,19 @@
     return map;
   }
 
+  // 「本班範圍／備註」裡，像「民族西路～昌吉街」的當作本班跑的範圍，其餘是備註
+  function splitStopNote(note) {
+    const range = [];
+    const rest = [];
+    String(note || '').split('・').forEach(function (n) {
+      const t = n.trim();
+      if (!t) return;
+      if (/[\u4e00-\u9fffA-Za-z)）]\s*[～~〜\-–—－]\s*[\u4e00-\u9fff]/.test(t)) range.push(t.replace(/\s*[～~〜\-–—－]\s*/g, '～'));
+      else rest.push(t);
+    });
+    return { range: range.join('、'), rest: rest };
+  }
+
   function matchRoadByName(name, normRoadMap, regionHint) {
     const targetNorm = normalizeText(name);
     if (!targetNorm) return [];
@@ -532,8 +545,10 @@
             } else {
               if (!r.weekdayShifts.some(function (x) { return x.id === s.id; })) r.weekdayShifts.push(entry);
             }
-            if (info.link && !r.shiftNotes.some(function (x) { return x.id === s.id && x.note === info.link; })) r.shiftNotes.push({ id: s.id, name: s.name, note: info.link });
-            info.note.split('・').filter(Boolean).forEach(function (n) {
+            const own = splitStopNote(info.note);
+            const part = [info.link, own.range].filter(Boolean).join(' '); // 例如「後接 敦煌路～民族西路」，只屬於這個班別
+            if (part && !r.shiftNotes.some(function (x) { return x.id === s.id && x.note === part; })) r.shiftNotes.push({ id: s.id, name: s.name, note: part });
+            own.rest.forEach(function (n) {
               if (!r.shiftNotes.some(function (x) { return x.id === s.id && x.note === n; })) r.shiftNotes.push({ id: s.id, name: s.name, note: n });
               if (!r.derivedNotes.includes(n)) r.derivedNotes.push(n);
             });
@@ -1668,11 +1683,12 @@
     return { text: v };
   }
 
-  function roadInfoLine(r, cls) {
+  function roadInfoLine(r, cls, ownRange) {
     const f = roadInfo(r);
+    if (ownRange) f.range = ownRange;
     if (!f.range && !f.days && !f.hours && !f.fee) return '';
     return '<div class="' + cls + '">' +
-      (f.range ? '<span class="ri-range">' + escapeHtml(f.range) + '</span>' : '') +
+      (f.range ? '<span class="ri-range' + (ownRange ? ' own' : '') + '">' + (ownRange ? '<b>本班</b>' : '') + escapeHtml(f.range) + '</span>' : '') +
       (f.days ? '<span class="ri-days">' + escapeHtml(f.days) + '</span>' : '') +
       (f.hours ? '<span class="ri-hours">' + escapeHtml(f.hours) + '</span>' : '') +
       (f.fee ? '<span class="ri-fee">' + escapeHtml(f.fee) + (feeUnitUnknown(f.fee) ? ' <span class="ri-unsure">未確認計時或計次</span>' : '') + '</span>' : '') +
@@ -1783,12 +1799,13 @@
 
     const stopsHtml = shown.map(function (item) {
       const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
-      const noteTag = item.note ? '<span class="inline-note">' + escapeHtml(item.note) + '</span>' : '';
+      const own = splitStopNote(item.note);
+      const noteTag = own.rest.length ? '<span class="inline-note">' + escapeHtml(own.rest.join('・')) + '</span>' : '';
       if (item.matchedRoads.length === 0) {
         return (
           areaHead(item) +
           '<div class="stop ' + (isHl ? 'highlight-stop' : '') + '">' +
-            '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div></div>' +
+            '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div>' + (own.range ? '<div class="road-info-line"><span class="ri-range own"><b>本班</b>' + escapeHtml(own.range) + '</span></div>' : '') + '</div>' +
             '<div class="stop-codes"><span class="unmatched-tag">未對照代號</span></div>' +
           '</div>'
         );
@@ -1808,7 +1825,7 @@
               noteTag +
             '</div>' +
             '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
-            roadInfoLine(r, 'road-info-line') +
+            roadInfoLine(r, 'road-info-line', own.range) +
           '</div>' +
           '<div class="stop-codes">' + codesHtml + (state.editMode ? item.matchedRoads.map(editRoadBtn).join('') : '') + '</div>' +
         '</div>'
@@ -2186,6 +2203,15 @@
   function editRoadBtn(r) {
     return '<button type="button" class="edit-road-btn" data-edit-road="' + escapeHtml(r.id) + '" data-focus="rfRange" aria-label="改路段 ' + escapeHtml(r.name) + '">改路段</button>';
   }
+  // 同一條路放兩次卻沒填範圍時提醒
+  function refreshDupHints() {
+    const key = function (st) { return normalizeText(st.name); };
+    document.querySelectorAll('#visualStopsList .visual-stop-row').forEach(function (row) {
+      const st = state.visualStops[Number(row.dataset.stopIdx)];
+      const twice = st && key(st) && state.visualStops.filter(function (x) { return key(x) === key(st); }).length > 1;
+      row.querySelector('.stop-dup').classList.toggle('hidden', !(twice && !splitStopNote(st.note).range));
+    });
+  }
   function renderVisualStops() {
     const listEl = document.getElementById('visualStopsList');
     if (state.visualStops.length === 0) {
@@ -2225,10 +2251,12 @@
             return '<button type="button" data-stop-link="' + k + '" class="' + (st.link === k ? 'on' : '') + '" aria-pressed="' + (st.link === k) + '">' + k + '</button>';
           }).join('') + '</div>' +
           '<label class="stop-note-field"><span>本班範圍／備註</span>' +
-            '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="只有本班適用，例如：只到桂林路" /></label>' +
+            '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="只有本班適用，例如：民族西路～昌吉街" /></label>' +
+          '<div class="stop-dup hidden" role="status">這條路在本班出現不只一次，請填各自的範圍，例如「民族西路～昌吉街」。</div>' +
         '</div>'
       );
     }).join('');
+    refreshDupHints();
   }
 
   function renderShiftTextPreview() {
@@ -2968,7 +2996,7 @@
     const vList = document.getElementById('visualStopsList');
     vList.addEventListener('input', function (e) {
       if (e.target.dataset.stopNameIdx != null) state.visualStops[Number(e.target.dataset.stopNameIdx)].name = e.target.value;
-      if (e.target.dataset.stopNoteIdx != null) state.visualStops[Number(e.target.dataset.stopNoteIdx)].note = e.target.value;
+      if (e.target.dataset.stopNoteIdx != null) { state.visualStops[Number(e.target.dataset.stopNoteIdx)].note = e.target.value; refreshDupHints(); }
     });
     vList.addEventListener('change', function (e) { if (e.target.dataset.stopNameIdx != null) renderVisualStops(); });
     vList.addEventListener('click', function (e) {

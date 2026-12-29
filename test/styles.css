@@ -3803,3 +3803,8 @@ html { background: var(--bg-page); }
 .stop-area.link { background: var(--sign); color: #19202c; }
 .stop-area.link span { color: #19202c; }
 .stop-link button.on { background: var(--sign); border-color: #b98700; color: #19202c; }
+
+/* 本班範圍、重複路段提醒 */
+.ri-range.own { color: var(--text-main); font-weight: 700; }
+.ri-range.own b { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; font-size: 12.5px; }
+.stop-dup { grid-column: 2 / 4; padding: 8px 12px; border-radius: 8px; background: #fdf0c9; color: #5c4300; font-size: 13.5px; line-height: 1.5; font-weight: 700; }
