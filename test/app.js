@@ -1373,6 +1373,7 @@
   function openDetail(type, id) {
     state.detail = { type: type, id: id };
     renderDetail();
+    document.getElementById('detailBody').scrollTop = 0;
     if (type === 'road') renderRoads(); else renderShifts();
     if (!isWideLayout()) {
       document.body.classList.add('detail-open');

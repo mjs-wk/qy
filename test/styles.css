@@ -3715,3 +3715,36 @@ textarea {
 .stop { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .stop:last-child { border-bottom: none; }
 .stop.highlight-stop { margin: 0 -10px; padding: 12px 10px; }
+
+/* 滾動條：細、圓角、與頁面同色系 */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 48px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); background-clip: padding-box; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
+html { background: var(--bg-page); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+}
+
+/* 電腦版詳情：只捲內容，標題與關閉鈕固定；滾動條收進卡片裡，滑過才明顯 */
+@media (min-width: 1024px) {
+  .detail-pane { overflow: visible; display: flex; flex-direction: column; }
+  .detail-card:not(.hidden) { display: flex; flex-direction: column; min-height: 0; }
+  .detail-card::before, .detail-head { flex: none; }
+  .detail-head { padding-bottom: 6px; }
+  .detail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 18px 16px; }
+  .detail-body::-webkit-scrollbar { width: 10px; }
+  .detail-body::-webkit-scrollbar-thumb { background-color: transparent; }
+  .detail-body:hover::-webkit-scrollbar-thumb { background-color: var(--border-strong); }
+  .detail-body:hover::-webkit-scrollbar-thumb:hover { background-color: var(--text-muted); }
+  .detail-body .road-info { margin-top: 10px; }
+  .detail-body .road-info > div { padding: 7px 0; }
+  .detail-body .ri-source { margin: 6px 0 8px; }
+  .detail-body .detail-day-row { padding: 6px 0; }
+}
+
+/* 回頂部按鈕放在列表右下角，不壓到右側詳情 */
+@media (min-width: 1024px) {
+  .back-to-top { right: calc(max(0px, (100vw - 1240px) / 2) + 456px); }
+}
