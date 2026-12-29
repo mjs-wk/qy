@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&amp;text=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-%2B()&amp;display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261229b" />
+  <link rel="stylesheet" href="./styles.css?v=20261229c" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -321,17 +321,27 @@
             <label for="rfRange">起訖（選填）</label>
             <input type="text" id="rfRange" maxlength="200" placeholder="例如：成都路～桂林路" />
           </div>
+          <div class="form-group">
+            <label for="rfHours">開單時間（選填）</label>
+            <input type="text" id="rfHours" maxlength="200" />
+          </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label for="rfHours">開單時間（選填）</label>
-              <input type="text" id="rfHours" maxlength="200" />
+              <label for="rfFeeType">收費方式</label>
+              <select id="rfFeeType">
+                <option value="">尚未確認</option>
+                <option value="hour">計時（元/時）</option>
+                <option value="visit">計次（元/次）</option>
+                <option value="step">累進</option>
+                <option value="other">其他（自己寫）</option>
+              </select>
             </div>
-            <div class="form-group">
-              <label for="rfFee">收費費率（選填）</label>
+            <div class="form-group hidden" id="rfFeeValueBox">
+              <label for="rfFee" id="rfFeeLabel">金額（元）</label>
               <input type="text" id="rfFee" maxlength="200" />
             </div>
           </div>
-          <p class="ri-source hidden" id="rfInfoHint">開單時間、費率留空時，會顯示停管處公開資料（欄位裡的淺色字）。</p>
+          <p class="ri-source hidden" id="rfInfoHint"></p>
         </div>
 
         <div class="form-group">
@@ -518,9 +528,9 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./demo-data.js?v=20261229b"></script>
-  <script src="./config.js?v=20261229b"></script>
-  <script src="./official-rates.js?v=20261229b"></script>
-  <script src="./app.js?v=20261229b"></script>
+  <script src="./demo-data.js?v=20261229c"></script>
+  <script src="./config.js?v=20261229c"></script>
+  <script src="./official-rates.js?v=20261229c"></script>
+  <script src="./app.js?v=20261229c"></script>
 </body>
 </html>

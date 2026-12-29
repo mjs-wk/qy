@@ -1443,13 +1443,58 @@
     };
   }
 
+  // 費率存成一段文字：「30元/時」「50元/次」「累進…」，其他寫法原文保留
+  function parseFee(text) {
+    const v = String(text || '').trim();
+    const m = v.match(/^(\d+)\s*元\s*[\/／]\s*(時|小時|次)$/);
+    if (m) return { type: m[2] === '次' ? 'visit' : 'hour', value: m[1] };
+    if (/^累進/.test(v)) return { type: 'step', value: v };
+    return { type: v ? 'other' : '', value: v };
+  }
+  // 只有金額、沒寫計時或計次
+  function feeUnitUnknown(text) {
+    return /^\d+\s*元$/.test(String(text || '').trim());
+  }
+  function syncFeeInput(prefill) {
+    const type = document.getElementById('rfFeeType').value;
+    const input = document.getElementById('rfFee');
+    const pub = input.dataset.pub || '';
+    const isNum = type === 'hour' || type === 'visit';
+    document.getElementById('rfFeeValueBox').classList.toggle('hidden', !type);
+    document.getElementById('rfFeeLabel').textContent = isNum ? '金額（元）' : (type === 'step' ? '累進費率' : '費率內容');
+    input.inputMode = isNum ? 'numeric' : 'text';
+    input.placeholder = isNum ? '例如：30' : (type === 'step' ? '例如：累進及差別費率C' : '例如：平日30元/時，週六50元/次');
+    if (!prefill) return;
+    // 切換收費方式時，盡量帶入已有的金額或官方資料，不用重打
+    if (isNum) {
+      const num = input.value.match(/^\s*(\d+)\s*(元.*)?$/) || pub.match(/^(\d+)\s*元$/);
+      input.value = num ? num[1] : '';
+    } else if (type === 'step') {
+      if (!/^累進/.test(input.value)) input.value = /^累進/.test(pub) ? pub : '';
+    }
+  }
+  // 回傳 { text } 或 { error }
+  function readFeeInput() {
+    const type = document.getElementById('rfFeeType').value;
+    const v = document.getElementById('rfFee').value.trim();
+    if (!type) return { text: '' };
+    if (type === 'hour' || type === 'visit') {
+      const num = v.replace(/元$/, '').trim();
+      if (!/^\d{1,4}$/.test(num) || Number(num) <= 0) return { error: '請填金額，只要數字，例如 30。' };
+      return { text: Number(num) + (type === 'visit' ? '元/次' : '元/時') };
+    }
+    if (!v) return { error: type === 'step' ? '請填累進費率，例如「累進及差別費率C」。' : '請填費率內容，或把收費方式改回「尚未確認」。' };
+    if (type === 'step' && !/^累進/.test(v)) return { text: '累進 ' + v };
+    return { text: v };
+  }
+
   function roadInfoLine(r, cls) {
     const f = roadInfo(r);
     if (!f.range && !f.hours && !f.fee) return '';
     return '<div class="' + cls + '">' +
       (f.range ? '<span class="ri-range">' + escapeHtml(f.range) + '</span>' : '') +
       (f.hours ? '<span class="ri-hours">' + escapeHtml(f.hours) + '</span>' : '') +
-      (f.fee ? '<span class="ri-fee">' + escapeHtml(f.fee) + '</span>' : '') +
+      (f.fee ? '<span class="ri-fee">' + escapeHtml(f.fee) + (feeUnitUnknown(f.fee) ? ' <span class="ri-unsure">未確認計時或計次</span>' : '') + '</span>' : '') +
     '</div>';
   }
 
@@ -1459,6 +1504,7 @@
       return '<div><dt>' + label + '</dt><dd' + (val ? '' : ' class="ri-none"') + '>' + (val ? escapeHtml(val) : '尚無資料') + '</dd></div>';
     };
     return '<dl class="road-info">' + row('起訖', f.range) + row('開單時間', f.hours) + row('收費費率', f.fee) + '</dl>' +
+      (feeUnitUnknown(f.fee) ? '<p class="ri-source ri-unsure">這條路還沒確認是計時還是計次</p>' : '') +
       (f.fromPublic ? '<p class="ri-source">開單時間、費率取自停管處公開資料（' + escapeHtml(f.publicDate) + '），以現場告示為準</p>' : '');
   }
 
@@ -1670,10 +1716,15 @@
     const pubRef = isEdit ? publicRate(road).ref : null;
     document.getElementById('rfRange').value = isEdit ? (road.range || '') : '';
     document.getElementById('rfHours').value = isEdit ? (road.hours || '') : '';
-    document.getElementById('rfFee').value = isEdit ? (road.fee || '') : '';
+    const fee = parseFee(isEdit ? road.fee : '');
+    document.getElementById('rfFeeType').value = fee.type;
+    document.getElementById('rfFee').value = fee.value;
+    document.getElementById('rfFee').dataset.pub = pubRef ? pubRef[0] : '';
+    syncFeeInput(false);
     document.getElementById('rfHours').placeholder = pubRef ? pubRef[1] : '例如：09:00–17:00';
-    document.getElementById('rfFee').placeholder = pubRef ? pubRef[0] : '例如：30元';
     document.getElementById('rfInfoHint').classList.toggle('hidden', !pubRef);
+    document.getElementById('rfInfoHint').textContent = pubRef
+      ? '停管處公開資料：' + pubRef[1] + '，' + pubRef[0] + '。開單時間留空、收費方式選「尚未確認」時，會顯示這筆資料。' : '';
 
     const linkedBox = document.getElementById('rfLinkedShiftsBox');
     if (isEdit) {
@@ -1753,7 +1804,13 @@
     if (!document.getElementById('rfInfoBox').classList.contains('hidden')) {
       payload.range = document.getElementById('rfRange').value.trim();
       payload.hours = document.getElementById('rfHours').value.trim();
-      payload.fee = document.getElementById('rfFee').value.trim();
+      const fee = readFeeInput();
+      if (fee.error) {
+        showFormError('rfSaveError', fee.error);
+        document.getElementById('rfFee').focus();
+        return;
+      }
+      payload.fee = fee.text;
     }
 
     clearFormError('rfSaveError');
@@ -2207,6 +2264,7 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    document.getElementById('rfFeeType').addEventListener('change', function () { syncFeeInput(true); });
     // 頂部兩分頁 & 編輯切換 & 重新同步
     document.querySelectorAll('.mode-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
