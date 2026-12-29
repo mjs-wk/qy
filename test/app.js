@@ -405,18 +405,66 @@
 
   // 班別類型標籤：存在班別備註最前面，例如「#地磁 空車單自己開」
   const SHIFT_TAGS = ['機車', '地磁'];
+  // 前接／後接也存在班別備註裡：「一般備註；【前接】路A+路B；【17:00後接 A10】路C」
+  const LINK_KINDS = ['前接', '後接'];
+  function splitLinkRoads(text) {
+    let region = '';
+    return splitByPlusOutsideParens(String(text || '').replace(/、/g, '+')).map(function (tok) {
+      let t = tok.trim();
+      const m = t.match(/^[【(（](大同區|大同地區|大同中山區|南陽地區|西門地區|古亭地區)[】)）]\s*/);
+      if (m) { region = m[1]; t = t.slice(m[0].length); }
+      return { name: t, region: region };
+    }).filter(function (x) { return x.name; });
+  }
   function parseShiftNote(note) {
     let text = String(note || '').trim();
     const tags = [];
+    const links = { '前接': null, '後接': null };
     let m;
     while ((m = text.match(/^[#＃](機車|地磁)(?=\s|[#＃]|$)\s*/))) {
       if (!tags.includes(m[1])) tags.push(m[1]);
       text = text.slice(m[0].length);
     }
-    return { tags: tags, text: text };
+    const plain = [];
+    text.split(/[；;]|(?=【(?:\d{1,2}[:：]\d{2})?\s*(?:前接|後接)(?:\s[^】]*)?】)/).forEach(function (part) {
+      const seg = part.trim();
+      if (!seg) return;
+      const k = seg.match(/^【(\d{1,2}[:：]\d{2})?\s*(前接|後接)(?:\s+([^】]*))?】([\s\S]*)$/);
+      if (!k || links[k[2]]) { plain.push(seg); return; }
+      const link = { time: (k[1] || '').replace('：', ':').padStart(k[1] ? 5 : 0, '0'), shift: (k[3] || '').trim(), roads: splitLinkRoads(k[4]) };
+      // 舊寫法把班別黏在第一條路前面，例如「A10開封街一段C」
+      const pre = !link.shift && link.roads.length && link.roads[0].name.match(/^([A-E]\d{1,2}\+*)\s*(?=[\u4e00-\u9fff])/);
+      if (pre) { link.shift = pre[1]; link.roads[0].name = link.roads[0].name.slice(pre[0].length); }
+      links[k[2]] = link;
+    });
+    return { tags: tags, text: plain.join('；'), links: links };
   }
-  function buildShiftNote(tags, text) {
-    return SHIFT_TAGS.filter(function (t) { return tags.includes(t); }).map(function (t) { return '#' + t; }).concat(text || []).join(' ');
+  function buildShiftNote(tags, text, links) {
+    const parts = [String(text || '').trim()];
+    LINK_KINDS.forEach(function (kind) {
+      const l = links && links[kind];
+      if (!l || (!l.time && !l.shift && !l.roads.length)) return;
+      let region = '';
+      parts.push('【' + l.time + kind + (l.shift ? ' ' + l.shift : '') + '】' + l.roads.map(function (r) {
+        const tag = r.region && r.region !== region ? '【' + r.region + '】' : '';
+        region = r.region || region;
+        return tag + r.name;
+      }).join('+'));
+    });
+    return SHIFT_TAGS.filter(function (t) { return tags.includes(t); }).map(function (t) { return '#' + t; })
+      .concat(parts.filter(Boolean).join('；') || []).join(' ');
+  }
+  function matchLinkRoad(x, normMap) {
+    const clean = extractRoadItemInfo(x.name).cleanName || x.name;
+    return matchRoadByName(clean, normMap, (x.region || '').replace('地區', ''))[0] || null;
+  }
+  function linkHead(kind, l) {
+    return (l.time ? l.time + ' ' : '') + kind + (l.shift ? ' ' + l.shift : '');
+  }
+  function linkLine(s, kind) {
+    const l = s.links && s.links[kind];
+    if (!l) return '';
+    return linkHead(kind, l) + (l.roads.length ? '：' + l.roads.map(function (r) { return r.name; }).join('、') : '');
   }
   // 沒有手動選類型時：過半路段是機車格，就標機車
   function isMostlyMotor(s) {
@@ -501,6 +549,7 @@
       s.areasSummary = Array.from(areaNames);
       const parsedNote = parseShiftNote(s.note);
       s.noteText = parsedNote.text;
+      s.links = parsedNote.links;
       s.tags = parsedNote.tags.length ? parsedNote.tags : (isMostlyMotor(s) ? ['機車'] : []);
     });
   }
@@ -1336,7 +1385,7 @@
       if (state.shiftDay !== 'all' && dayKeyOf(s.dayType) !== state.shiftDay) return false;
       if (q) {
         const hitName = normalizeText(s.name).includes(normQ);
-        const hitNote = normalizeText(s.tags.join(' ') + ' ' + s.noteText).includes(normQ);
+        const hitNote = normalizeText(s.tags.join(' ') + ' ' + s.noteText + ' ' + LINK_KINDS.map(function (k) { return linkLine(s, k); }).join(' ')).includes(normQ);
         const hitRoute = normalizeText(s.routeContent).includes(normQ);
         const hitCode = s.parsedItems.some(function (item) {
           return item.matchedRoads.some(function (r) { return r.normCode.includes(normalizeCode(q)); });
@@ -1378,6 +1427,10 @@
                   (areas.length ? '<span>' + icon('pin') + ' ' + escapeHtml(areas.join('、')) + '</span>' : '<span>未對照地區</span>') +
                 '</div>' +
                 (s.noteText ? '<div class="row-note">' + icon('info') + ' <span>' + highlightText(s.noteText, q) + '</span></div>' : '') +
+                LINK_KINDS.map(function (k) {
+                  const line = linkLine(s, k);
+                  return line ? '<div class="row-link">' + highlightText(line, q) + '</div>' : '';
+                }).join('') +
               '</div>' +
               '<span class="row-count">' + (s.parsedItems || []).length + ' 路段</span>' +
               CHEVRON +
@@ -1715,6 +1768,19 @@
     );
   }
 
+  function linkDetailHtml(s, kind) {
+    const l = s.links && s.links[kind];
+    if (!l) return '';
+    const normMap = buildNormRoadMap();
+    return '<section class="link-box"><h3>' + escapeHtml(linkHead(kind, l)) + '</h3>' +
+      (l.roads.length ? '<ul>' + l.roads.map(function (x) {
+        const r = matchLinkRoad(x, normMap);
+        return '<li>' + (r
+          ? '<button type="button" class="stop-name-btn" data-search-road="' + escapeHtml(r.code) + '">' + escapeHtml(x.name) + '</button><span>' + escapeHtml(r.zoneName || '') + '</span>'
+          : '<strong>' + escapeHtml(x.name) + '</strong><span>' + escapeHtml(x.region || '') + '</span>') + '</li>';
+      }).join('') + '</ul>' : '<p>沒有填路段</p>') + '</section>';
+  }
+
   function shiftDetailHtml(s) {
     const items = Array.isArray(s.parsedItems) ? s.parsedItems : [];
     const areas = Array.isArray(s.areasSummary) ? s.areasSummary : [];
@@ -1784,8 +1850,10 @@
         (areas.length ? '<div class="detail-facts"><span>' + icon('pin') + ' ' + escapeHtml(areas.join('、')) + '</span></div>' : '') +
       '</div>' +
       (s.noteText ? '<div class="detail-note">' + icon('info') + '<div>' + escapeHtml(s.noteText) + '</div></div>' : '') +
+      linkDetailHtml(s, '前接') +
       '<div class="detail-section-title">負責路段</div>' +
       '<div class="stop-list route-' + dayClass(s.dayType) + '">' + (stopsHtml || '<div class="no-shift-hint">尚無路段</div>') + '</div>' +
+      linkDetailHtml(s, '後接') +
       edit
     );
   }
@@ -1956,7 +2024,7 @@
       .filter(function (el) { return el.id !== 'routeRoadPickerInput'; })
       .map(function (el) { return el.value; });
     if (kind === 'road') vals.push(state.feeDays);
-    else vals.push(state.editShiftTags, state.shiftEditorMode === 'visual' ? serializeVisualStops(state.visualStops) : document.getElementById('sfRouteText').value.trim());
+    else vals.push(state.editShiftTags, buildShiftNote([], '', state.editLinks), state.shiftEditorMode === 'visual' ? serializeVisualStops(state.visualStops) : document.getElementById('sfRouteText').value.trim());
     return JSON.stringify(vals);
   }
   function isDrawerDirty(kind) {
@@ -2082,6 +2150,8 @@
     const parsedNote = parseShiftNote(isEdit ? shift.note : '');
     document.getElementById('sfNote').value = parsedNote.text;
     state.editShiftTags = parsedNote.tags;
+    state.editLinks = parsedNote.links;
+    renderLinkEditor();
     document.getElementById('sfRouteText').value = isEdit ? (shift.routeContent || '') : '';
     state.editingShiftSnapshot = isEdit ? [
       String(shift.dayType || '平日').trim(),
@@ -2100,6 +2170,90 @@
     document.getElementById('routeRoadPickerDropdown').classList.add('hidden');
     document.getElementById('shiftDrawerBackdrop').classList.remove('hidden');
     state.shiftFormStart = editFormState('shift');
+  }
+
+  // ---- 前接／後接編輯 ----
+  function linkChips(kind) {
+    const normMap = buildNormRoadMap();
+    return state.editLinks[kind].roads.map(function (x, i) {
+      const ok = matchLinkRoad(x, normMap);
+      return '<span class="link-chip' + (ok ? '' : ' miss') + '">' + escapeHtml(x.name) + (ok ? '' : '（對不到代號）') +
+        '<button type="button" data-link-del="' + i + '" aria-label="移除 ' + escapeHtml(x.name) + '">✕</button></span>';
+    }).join('');
+  }
+  function renderLinkEditor() {
+    document.getElementById('sfLinks').innerHTML = LINK_KINDS.map(function (kind) {
+      const l = state.editLinks[kind];
+      if (!l) return '<button type="button" class="link-add" data-link-add="' + kind + '">＋ ' + kind + '路段</button>';
+      return '<div class="link-edit" data-link-kind="' + kind + '">' +
+        '<div class="link-edit-head"><strong>' + kind + '路段</strong><button type="button" class="link-btn" data-link-clear>整個移除</button></div>' +
+        '<div class="link-edit-row">' +
+          '<label><span>幾點（選填）</span><input type="time" data-link-time value="' + escapeHtml(l.time) + '" /></label>' +
+          '<label><span>哪一班（選填）</span><input type="text" data-link-shift maxlength="20" placeholder="例如：A10" value="' + escapeHtml(l.shift) + '" /></label>' +
+        '</div>' +
+        '<div class="link-chips">' + linkChips(kind) + '</div>' +
+        '<div class="road-picker-wrap"><input type="text" class="road-picker-input" data-link-search autocomplete="off" placeholder="搜尋路名或代號，點選加入" aria-label="搜尋' + kind + '路段" />' +
+        '<div class="picker-dropdown hidden" data-link-results></div></div>' +
+      '</div>';
+    }).join('');
+  }
+  function addLinkRoad(kind, r) {
+    const roads = state.editLinks[kind].roads;
+    const region = REGION_TAGS.includes(r.zoneName) ? r.zoneName : '';
+    if (!roads.some(function (x) { return x.name === r.name && (x.region || region) === region; })) roads.push({ name: r.name, region: region });
+    renderLinkEditor();
+    document.querySelector('[data-link-kind="' + kind + '"] [data-link-search]').focus();
+  }
+  function searchLinkRoads(q) {
+    const nq = normalizeText(q);
+    const ncq = normalizeCode(q);
+    if (!nq) return [];
+    return state.roads.filter(function (r) { return r.normName.includes(nq) || r.normCode.includes(ncq); })
+      .sort(function (a, b) { return (b.normName.indexOf(nq) === 0) - (a.normName.indexOf(nq) === 0); }).slice(0, 12);
+  }
+  function bindLinkEditor() {
+    const box = document.getElementById('sfLinks');
+    const kindOf = function (el) { return el.closest('[data-link-kind]').dataset.linkKind; };
+    box.addEventListener('click', function (e) {
+      const add = e.target.closest('[data-link-add]');
+      const del = e.target.closest('[data-link-del]');
+      const pick = e.target.closest('[data-link-pick]');
+      if (add) {
+        const kind = add.dataset.linkAdd;
+        state.editLinks[kind] = { time: '', shift: '', roads: [] };
+        renderLinkEditor();
+        box.querySelector('[data-link-kind="' + kind + '"] [data-link-search]').focus();
+      } else if (del) {
+        state.editLinks[kindOf(del)].roads.splice(Number(del.dataset.linkDel), 1);
+        renderLinkEditor();
+      } else if (pick) {
+        const r = state.roads.find(function (x) { return x.id === pick.dataset.linkPick; });
+        if (r) addLinkRoad(kindOf(pick), r);
+      } else if (e.target.closest('[data-link-clear]')) {
+        state.editLinks[kindOf(e.target)] = null;
+        renderLinkEditor();
+      }
+    });
+    box.addEventListener('input', function (e) {
+      const el = e.target;
+      if (el.matches('[data-link-time]')) state.editLinks[kindOf(el)].time = el.value;
+      else if (el.matches('[data-link-shift]')) state.editLinks[kindOf(el)].shift = el.value.replace(/[【】；;]/g, '').trim();
+      else if (el.matches('[data-link-search]')) {
+        const dd = el.parentElement.querySelector('[data-link-results]');
+        const hits = searchLinkRoads(el.value);
+        dd.classList.toggle('hidden', !el.value.trim());
+        dd.innerHTML = hits.length ? hits.map(function (r) {
+          return '<button type="button" class="picker-option" data-link-pick="' + escapeHtml(r.id) + '"><strong>' + escapeHtml(r.name) + '</strong>' +
+            '<span class="picker-meta"><code>' + codeHtml(r.code) + '</code><span>' + escapeHtml(r.zoneName) + '</span></span></button>';
+        }).join('') : '<div class="link-none">路段總表裡找不到「' + escapeHtml(el.value.trim()) + '」</div>';
+      }
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); // 不要送出整張表單
+      const first = e.target.matches('[data-link-search]') && box.querySelector('[data-link-kind="' + kindOf(e.target) + '"] [data-link-pick]');
+      if (first) first.click();
+    });
   }
 
   function renderShiftTagPicker(autoMotor) {
@@ -2239,7 +2393,7 @@
       isSaturday: dayType === '週六',
       isSunday: dayType === '週日',
       name: document.getElementById('sfName').value.trim(),
-      note: buildShiftNote(state.editShiftTags || [], document.getElementById('sfNote').value.trim()),
+      note: buildShiftNote(state.editShiftTags || [], document.getElementById('sfNote').value.trim(), state.editLinks),
       routeContent: routeContent,
       expectedSnapshot: id ? state.editingShiftSnapshot : null
     };
@@ -2493,6 +2647,7 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    bindLinkEditor();
     // 重新整理或離開網頁前，有沒存的內容就讓瀏覽器提醒
     window.addEventListener('beforeunload', function (e) {
       if (isDrawerDirty('road') || isDrawerDirty('shift')) { e.preventDefault(); e.returnValue = ''; }
@@ -2732,6 +2887,7 @@
           const lines = ['【' + s.name + '（' + s.dayType + areaStr + '）】'];
           if (s.tags.length) lines.push('類型：' + s.tags.join('、'));
           if (s.noteText) lines.push('備註：' + s.noteText);
+          LINK_KINDS.forEach(function (k) { const line = linkLine(s, k); if (line) lines.push(line); });
           (s.parsedItems || []).forEach(function (item, idx) {
             const code = item.matchedRoads.length ? item.matchedRoads.map(function (r) { return r.code; }).join('/') : '未對照';
             const veh = item.matchedRoads.length ? '（' + item.matchedRoads[0].vehicleLabel + '）' : '';
