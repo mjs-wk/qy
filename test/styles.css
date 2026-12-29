@@ -3748,3 +3748,9 @@ html { background: var(--bg-page); }
 @media (min-width: 1024px) {
   .back-to-top { right: calc(max(0px, (100vw - 1240px) / 2) + 456px); }
 }
+
+/* 各班別自己的注意事項 */
+.shift-notes { list-style: none; margin: 8px 0 2px; padding: 0; display: grid; gap: 5px; }
+.shift-notes li { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.5; }
+.shift-notes b { flex: none; color: var(--text-main); }
+.shift-notes span { min-width: 0; color: #a61f2b; font-weight: 700; }

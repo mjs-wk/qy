@@ -413,6 +413,7 @@
       r.saturdayShifts = [];
       r.sundayShifts = [];
       r.derivedNotes = r.note ? [r.note] : [];
+      r.shiftNotes = []; // 各班別路線裡，針對這條路寫的注意事項
 
       const zKey = r.zoneName || r.zoneCode || '未分類';
       if (!zoneMap.has(zKey)) {
@@ -462,9 +463,10 @@
             } else {
               if (!r.weekdayShifts.some(function (x) { return x.id === s.id; })) r.weekdayShifts.push(entry);
             }
-            if (info.note && !r.derivedNotes.includes(info.note)) {
-              r.derivedNotes.push(info.note);
-            }
+            info.note.split('・').filter(Boolean).forEach(function (n) {
+              if (!r.shiftNotes.some(function (x) { return x.id === s.id && x.note === n; })) r.shiftNotes.push({ id: s.id, name: s.name, note: n });
+              if (!r.derivedNotes.includes(n)) r.derivedNotes.push(n);
+            });
           });
         });
       });
@@ -1238,7 +1240,7 @@
         return '<span class="day-dot ' + d.key + '" title="' + d.label + ' ' + byDay[d.key].length + ' 個班別">' + d.short + '<b>' + byDay[d.key].length + '</b></span>';
       }).join('') || '<span class="day-dot none">無班別</span>';
       const note = r.derivedNotes.length
-        ? '<div class="row-note">' + icon('info') + ' ' + highlightText(r.derivedNotes.join(' / '), q) + '</div>'
+        ? '<div class="row-note">' + icon('info') + ' ' + highlightText(labeledNotes(r).join(' / '), q) + '</div>'
         : '';
       return (
         '<div class="row road-row' + (r.id === selectedId ? ' selected' : '') + '" data-open-road="' + escapeHtml(r.id) + '" role="button" tabindex="0">' +
@@ -1577,8 +1579,27 @@
       (f.fromPublic ? '<p class="ri-source">開單時間、費率取自停管處公開資料（' + escapeHtml(f.publicDate) + '），以現場告示為準</p>' : '');
   }
 
+  // 這條路共通的注意事項：路段自己的備註，加上每個班別都寫了的
+  function commonNotes(r) {
+    const total = r.weekdayShifts.length + r.saturdayShifts.length + r.sundayShifts.length;
+    return r.derivedNotes.filter(function (n) {
+      if (n === r.note || /不收費|收費$|計次/.test(n)) return true; // 收費規定屬於路段，不分班別
+      return r.shiftNotes.filter(function (x) { return x.note === n; }).length === total;
+    });
+  }
+  // 只有部分班別適用的，後面標上班別
+  function labeledNotes(r) {
+    const common = commonNotes(r);
+    return r.derivedNotes.map(function (n) {
+      if (common.includes(n)) return n;
+      const names = r.shiftNotes.filter(function (x) { return x.note === n; }).map(function (x) { return x.name; });
+      return n + '（' + names.join('、') + '）';
+    });
+  }
+
   function roadDetailHtml(r) {
     const byDay = roadShiftsByDay(r);
+    const common = commonNotes(r);
     const daysHtml = DAY_ORDER.map(function (d) {
       const items = byDay[d.key];
       const pills = items.length
@@ -1586,11 +1607,19 @@
             return '<button type="button" class="shift-pill ' + d.key + '" data-jump-shift="' + escapeHtml(s.id) + '" data-hl-road="' + escapeHtml(r.name) + '">' + escapeHtml(s.name) + '</button>';
           }).join('')
         : '<span class="no-shift-hint">無</span>';
-      return '<div class="detail-day-row"><span class="day-badge ' + d.key + '">' + d.label + '</span><div class="detail-day-pills">' + pills + '</div></div>';
+      const lines = items.map(function (it) {
+        const own = r.shiftNotes.filter(function (x) { return x.id === it.id && !common.includes(x.note); }).map(function (x) { return x.note; });
+        const shift = state.shifts.find(function (x) { return x.id === it.id; });
+        const whole = shift && shift.note ? '整班：' + shift.note : '';
+        const text = [own.join('、'), whole].filter(Boolean).join('；');
+        return text ? '<li><b>' + escapeHtml(it.name) + '</b><span>' + escapeHtml(text) + '</span></li>' : '';
+      }).join('');
+      return '<div class="detail-day-row"><span class="day-badge ' + d.key + '">' + d.label + '</span><div><div class="detail-day-pills">' + pills + '</div>' +
+        (lines ? '<ul class="shift-notes">' + lines + '</ul>' : '') + '</div></div>';
     }).join('');
 
-    const notes = r.derivedNotes.length
-      ? '<div class="detail-note">' + icon('info') + '<div>' + r.derivedNotes.map(escapeHtml).join('<br>') + '</div></div>'
+    const notes = common.length
+      ? '<div class="detail-note">' + icon('info') + '<div>' + common.map(escapeHtml).join('<br>') + '</div></div>'
       : '';
 
     const edit = state.editMode
