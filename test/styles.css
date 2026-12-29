@@ -3778,3 +3778,9 @@ html { background: var(--bg-page); }
 .stop-note-field { grid-column: 2 / 4; display: block; margin: 0; }
 .stop-note-field > span { display: block; margin: 0 0 4px 4px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
 .stop-note-field .stop-note-input { width: 100%; box-sizing: border-box; }
+
+/* 班別路段的地區標題：一條底色帶，不加外框和虛線 */
+.stop-area { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 14px; padding: 7px 12px; border-radius: 8px; background: var(--bg-page); color: var(--text-main); font-size: 14.5px; font-weight: 800; }
+.stop-area:first-child { margin-top: 4px; }
+.stop-area span { font-size: 13px; font-weight: 600; color: var(--text-sub); }
+.stop:has(+ .stop-area) { border-bottom: none; }

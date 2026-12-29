@@ -1721,11 +1721,26 @@
     const multiArea = areas.length > 1;
     let lastAreaName = '';
 
-    const stopsHtml = items.map(function (item) {
+    // 每個人跑的順序不同，跨地區時把同地區的排在一起，地區標題只出現一次
+    const areaOf = function (it) { return it.matchedRoads.length ? (it.matchedRoads[0].zoneName || '未分類') : '對不到路段總表'; };
+    const areaOrder = [];
+    items.forEach(function (it) { if (it.matchedRoads.length && !areaOrder.includes(areaOf(it))) areaOrder.push(areaOf(it)); });
+    areaOrder.push('對不到路段總表');
+    const shown = multiArea ? items.slice().sort(function (a, b) { return areaOrder.indexOf(areaOf(a)) - areaOrder.indexOf(areaOf(b)); }) : items;
+    const areaHead = function (it) {
+      const name = areaOf(it);
+      if (!multiArea || name === lastAreaName) return '';
+      lastAreaName = name;
+      const count = shown.filter(function (x) { return areaOf(x) === name; }).length;
+      return '<div class="stop-area">' + escapeHtml(name) + '<span>' + count + ' 路段</span></div>';
+    };
+
+    const stopsHtml = shown.map(function (item) {
       const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
       const noteTag = item.note ? '<span class="inline-note">' + escapeHtml(item.note) + '</span>' : '';
       if (item.matchedRoads.length === 0) {
         return (
+          areaHead(item) +
           '<div class="stop ' + (isHl ? 'highlight-stop' : '') + '">' +
             '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div></div>' +
             '<div class="stop-codes"><span class="unmatched-tag">未對照代號</span></div>' +
@@ -1733,11 +1748,7 @@
         );
       }
       const r = item.matchedRoads[0];
-      let dividerHtml = '';
-      if (multiArea && r.zoneName && r.zoneName !== lastAreaName) {
-        lastAreaName = r.zoneName;
-        dividerHtml = '<div class="stop-area-divider"><span>' + icon('pin') + ' ' + escapeHtml(r.zoneName) + '</span></div>';
-      }
+      const dividerHtml = areaHead(item);
       const codesHtml = item.matchedRoads.map(function (mr) {
         return '<button type="button" class="code-pill code-pill-sm" data-copy-code="' + escapeHtml(mr.code) + '" title="點擊複製路段代號">' +
           codeHtml(mr.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>';
