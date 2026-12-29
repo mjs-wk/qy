@@ -1622,16 +1622,13 @@
     const areas = Array.isArray(s.areasSummary) ? s.areasSummary : [];
     const multiArea = areas.length > 1;
     let lastAreaName = '';
-    let n = 0;
 
     const stopsHtml = items.map(function (item) {
-      n++;
       const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
       const noteTag = item.note ? '<span class="inline-note">' + escapeHtml(item.note) + '</span>' : '';
       if (item.matchedRoads.length === 0) {
         return (
           '<div class="stop ' + (isHl ? 'highlight-stop' : '') + '">' +
-            '<span class="stop-no">' + n + '</span>' +
             '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div></div>' +
             '<div class="stop-codes"><span class="unmatched-tag">未對照代號</span></div>' +
           '</div>'
@@ -1650,7 +1647,6 @@
       return (
         dividerHtml +
         '<div class="stop ' + (isHl ? 'highlight-stop' : '') + '">' +
-          '<span class="stop-no">' + n + '</span>' +
           '<div class="stop-body">' +
             '<div class="stop-name-line">' +
               '<button type="button" class="stop-name-btn" data-search-road="' + escapeHtml(r.code) + '" title="查看此路段">' + escapeHtml(item.cleanName) + '</button>' +
@@ -1679,7 +1675,7 @@
         (areas.length ? '<div class="detail-facts"><span>' + icon('pin') + ' ' + escapeHtml(areas.join('、')) + '</span></div>' : '') +
       '</div>' +
       (s.note ? '<div class="detail-note">' + icon('info') + '<div>' + escapeHtml(s.note) + '</div></div>' : '') +
-      '<div class="detail-section-title">路線順序</div>' +
+      '<div class="detail-section-title">負責路段</div>' +
       '<div class="stop-list route-' + dayClass(s.dayType) + '">' + (stopsHtml || '<div class="no-shift-hint">尚無路段</div>') + '</div>' +
       edit
     );
