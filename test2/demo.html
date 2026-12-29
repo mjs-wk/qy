@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>路段收費（示範）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a6b58'/%3E%3Cpath d='M12 25V8h6a5.5 5.5 0 0 1 0 11h-6' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&amp;family=IBM+Plex+Mono:wght@600&amp;family=Noto+Sans+TC:wght@400;500;700;800&amp;display=swap" />
+  <link rel="stylesheet" href="./style.css?v=20261228c" />
+</head>
+<body>
+  <div class="demo-bar">示範：假資料，改了不會存到試算表</div>
+  <header class="chrome">
+    <div class="bar">
+      <div class="bar-title">
+        <h1>路段收費</h1>
+        <div class="sync-pill" id="syncPill" role="button" tabindex="0" title="重新同步"><span class="sync-dot" id="syncDot"></span><span id="syncText">連線中…</span></div>
+      </div>
+      <nav class="mode-tabs hidden" id="modeTabsNav" aria-label="切換查詢">
+        <button type="button" class="mode-tab active" data-tab="roads">路段<span class="tab-count" id="tabRoadCount"></span></button>
+        <button type="button" class="mode-tab" data-tab="shifts">班別<span class="tab-count" id="tabShiftCount"></span></button>
+      </nav>
+      <div class="menu-wrap">
+        <button type="button" class="menu-btn" id="btnMenu" aria-label="更多功能" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div class="menu" id="menu" hidden>
+          <button type="button" id="btnAddRoad">新增路段</button>
+          <button type="button" id="btnAddShift">新增班別</button>
+          <button type="button" id="btnOpenLogs">看誰改過什麼</button>
+          <hr />
+          <button type="button" id="btnOpenSettings">連線設定</button>
+        </div>
+      </div>
+    </div>
+    <div class="finder hidden" id="finderRoads">
+      <div class="search"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="text" id="roadSearchInput" aria-label="搜尋路段" placeholder="輸入路名或代號" autocomplete="off" enterkeyhint="search" />
+        <button type="button" class="clear-btn hidden" id="btnClearRoadSearch" aria-label="清除搜尋">✕</button>
+      </div>
+      <div class="selects"><select id="selZone" aria-label="地區"><option value="all">全部地區</option></select><select id="selVehicle" aria-label="車種"><option value="all">全部車種</option><option value="汽車">汽車</option><option value="機車">機車</option><option value="大車">大車</option><option value="汽機車共用">汽機車共用</option></select><select id="selFee" aria-label="收費"><option value="all">全部收費</option><option value="now">現在收費中</option><option value="fri">週一到週五</option><option value="sat">週一到週六</option><option value="sun">週日也收費</option><option value="todo">尚未確認</option></select></div>
+    </div>
+    <div class="finder hidden" id="finderShifts">
+      <div class="search"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="text" id="shiftSearchInput" aria-label="搜尋班別" placeholder="輸入班別或路名" autocomplete="off" enterkeyhint="search" />
+        <button type="button" class="clear-btn hidden" id="btnClearShiftSearch" aria-label="清除搜尋">✕</button>
+      </div>
+      <div class="selects"><select id="selShiftDay" aria-label="日別"><option value="all">全部日別</option><option value="weekday">平日</option><option value="saturday">週六</option><option value="sunday">週日</option></select><select id="selShiftGroup" aria-label="區組"><option value="all">全部區組</option><option value="A">A 區</option><option value="B">B 區</option><option value="C">C 區</option><option value="D">D 區</option><option value="E">E 區</option></select></div>
+    </div>
+  </header>
+
+  <div class="alert-bar hidden" id="errorBar"><div class="alert-bar-inner"><span id="errorBarText"></span><button type="button" class="btn" id="btnRetrySync">重試</button></div></div>
+  <div class="notice hidden" id="feeNotice"><p></p></div>
+
+  <main class="container">
+    <div class="loading-box hidden" id="loadingBox">
+      <div class="spinner"></div>
+      <p>正在從 Google 試算表載入最新資料...</p>
+    </div>
+
+    <!-- 登入畫面（首次開啟或登出後顯示，公開程式碼內零敏感資訊） -->
+    <div class="setup-card hidden" id="emptySetupBox">
+      <h2>登入</h2>
+      <p>請輸入管理員給你的連線網址和口令。同一台裝置只要輸入一次。</p>
+      <form id="loginConnectForm" class="login-form">
+        <div class="form-group">
+          <label for="loginGasUrl">雲端連線網址（GAS <code>/exec</code>）<span class="req">*</span></label>
+          <input type="url" id="loginGasUrl" placeholder="https://script.google.com/macros/s/.../exec" required />
+        </div>
+        <div class="form-group">
+          <label for="loginApiKey">公司內部口令（若 GAS 有設定 <code>API_KEY</code>）</label>
+          <input type="password" id="loginApiKey" placeholder="輸入公司內部口令（未設定可留空）" autocomplete="current-password" />
+        </div>
+        <label class="remember-row"><input type="checkbox" id="loginRemember" checked /> 在這台電腦記住連線（公用電腦請取消勾選）</label>
+        <div class="test-result hidden" id="loginErrorMsg"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnLoginConnect">登入</button>
+      </form>
+    </div>
+
+    <div class="workspace">
+      <div class="list-col">
+        <section id="panel-roads" class="hidden">
+          <div class="list-head">
+            <span id="roadCountText"></span>
+            <div class="list-tools">
+              <button type="button" class="link-btn hidden" id="btnResetRoadFilters">清除條件</button>
+              <button type="button" class="link-btn" id="btnPick">一次改多條</button>
+            </div>
+          </div>
+          <div class="shift-shortcut-bar hidden" id="shiftShortcutBar"></div>
+          <div id="roadsGrid"></div>
+          <div class="load-more-wrap hidden" id="roadsLoadMoreWrap">
+            <button type="button" class="btn" id="btnLoadMoreRoads">顯示更多</button>
+            <button type="button" class="btn" id="btnShowAllRoads">顯示全部</button>
+          </div>
+        </section>
+        <section id="panel-shifts" class="hidden">
+          <div class="list-head"><span id="shiftCountText"></span><button type="button" class="link-btn hidden" id="btnResetShiftFilters">清除條件</button></div>
+          <div class="data-check hidden" id="dataCheckBox"></div>
+          <div id="shiftsGrid"></div>
+        </section>
+      </div>
+      <aside class="detail-pane hidden" id="detailPane" aria-label="詳細資訊">
+        <div class="detail-empty" id="detailEmpty">點左邊的路段，這裡會顯示收費。</div>
+        <div class="detail-card hidden" id="detailCard">
+          <div class="detail-head"><span class="detail-kicker" id="detailKicker"></span><button type="button" class="close-btn" id="btnCloseDetail" aria-label="關閉">✕</button></div>
+          <div class="detail-body" id="detailBody"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <div class="detail-backdrop" id="detailBackdrop"></div>
+
+  <div class="pick-bar hidden" id="pickBar"><div class="pick-in">
+    <button type="button" id="btnPickCancel">取消</button>
+    <span id="pickCount" aria-live="polite"></span>
+    <button type="button" id="btnPickAll">全選</button>
+    <button type="button" class="go" id="btnPickEdit">修改收費</button>
+  </div></div>
+
+  <!-- 修改收費 -->
+  <div class="drawer-backdrop hidden" id="feeBackdrop">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="feeTitle">
+      <div class="drawer-header"><div><h3 id="feeTitle"></h3><span class="drawer-sub" id="feeSub"></span></div><button type="button" class="close-btn" id="btnCloseFee" aria-label="關閉">✕</button></div>
+      <form class="drawer-body" id="feeForm" novalidate>
+        <div class="f-block">
+          <label class="f-label" for="feePrice">多少錢？</label>
+          <div class="stepper"><button type="button" data-step="-5" aria-label="少 5 元">−</button><input type="number" id="feePrice" inputmode="numeric" min="1" max="9999" /><button type="button" data-step="5" aria-label="多 5 元">＋</button></div>
+          <div class="choices two"><button type="button" data-fee-unit="時">每小時</button><button type="button" data-fee-unit="次">每次</button></div>
+        </div>
+        <div class="f-block">
+          <span class="f-label">哪幾天收費？</span>
+          <div class="choices"><button type="button" data-fee-days="12345">週一到五</button><button type="button" data-fee-days="123456">週一到六</button><button type="button" data-fee-days="1234567">每天</button></div>
+          <div class="days"><button type="button" data-fee-day="1" aria-label="週一">一</button><button type="button" data-fee-day="2" aria-label="週二">二</button><button type="button" data-fee-day="3" aria-label="週三">三</button><button type="button" data-fee-day="4" aria-label="週四">四</button><button type="button" data-fee-day="5" aria-label="週五">五</button><button type="button" data-fee-day="6" aria-label="週六">六</button><button type="button" data-fee-day="7" aria-label="週日">日</button></div>
+        </div>
+        <div class="f-block">
+          <span class="f-label">幾點到幾點？</span>
+          <div class="times"><select id="feeStart" aria-label="開始收費時間"></select><span>到</span><select id="feeEnd" aria-label="結束收費時間"></select></div>
+        </div>
+        <div class="warn-callout hidden" id="feeNoteWarn">備註寫著「週六不收費」，但這裡選了週六。如果真的改成要收，記得也改備註。</div>
+        <div class="result" id="feeResult" aria-live="polite"></div>
+        <div class="drawer-footer"><div class="form-error hidden" id="feeError" role="alert"></div><button type="button" class="btn" id="btnCancelFee">取消</button><button type="submit" class="btn btn-primary" id="btnSaveFee">儲存</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- app.js 仍會用到的舊元件，不顯示 -->
+  <div hidden>
+    <div id="editBar"></div><button id="btnToggleEdit"><span id="editToggleIcon"></span><span id="editToggleLabel"></span></button><button id="btnExitEdit"></button>
+    <div id="bottomTabs"></div><div id="roadZoneChips"></div><div id="roadVehicleFilter"></div><div id="roadDayFilter"></div><div id="shiftGroupFilter"></div><div id="shiftDayFilter"></div>
+    <div id="roadIdlePanel"><div id="recentSection"><div id="recentChips"></div><button id="btnClearRecent"></button></div><div id="idleExamplesSection"></div><button id="btnBrowseAllRoads"></button></div>
+  </div>
+
+  <div class="drawer-backdrop hidden" id="roadDrawerBackdrop">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="roadDrawerTitle">
+      <div class="drawer-header">
+        <div>
+          <h3 id="roadDrawerTitle">新增路段</h3>
+          <span class="drawer-sub">儲存後同事也會看到</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseRoadDrawer" aria-label="關閉">✕</button>
+      </div>
+      <form id="roadForm" class="drawer-body">
+        <input type="hidden" id="roadFormId" />
+
+        <div class="form-group">
+          <label for="rfZoneSelect">所屬地區 <span class="req">*</span></label>
+          <select id="rfZoneSelect" required></select>
+          <small class="help-text">直接選擇地區即可，系統會自動帶入對應的區域代號。</small>
+        </div>
+
+        <!-- 只有選擇「新增其他地區」時才出現 -->
+        <div class="form-row-2 hidden" id="customZoneFields">
+          <div class="form-group">
+            <label for="rfCustomZoneName">新地區名稱 <span class="req">*</span></label>
+            <input type="text" id="rfCustomZoneName" placeholder="例如：中正地區" />
+          </div>
+          <div class="form-group">
+            <label for="rfCustomZoneCode">區域代號（選填）</label>
+            <input type="text" id="rfCustomZoneCode" placeholder="例如：0B100" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="rfCode">路段代號 <span class="req">*</span></label>
+            <input type="text" id="rfCode" class="mono-input" placeholder="例如：4055Z00" required />
+          </div>
+          <div class="form-group">
+            <label for="rfVehicle">車種 <span class="req">*</span></label>
+            <select id="rfVehicle">
+              <option value="汽車">汽車</option>
+              <option value="機車">機車</option>
+              <option value="大車">大車</option>
+              <option value="汽機車共用">汽機車共用</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 重複代號即時防呆提醒 -->
+        <div class="warn-callout hidden" id="rfDupCodeWarn"></div>
+
+        <div class="form-group">
+          <label for="rfName">路段名稱 <span class="req">*</span></label>
+          <input type="text" id="rfName" placeholder="例如：寧波西街Z" required />
+        </div>
+
+        <!-- 目前關聯班別顯示 & 改路名連動提醒 -->
+        <div class="info-callout hidden" id="rfLinkedShiftsBox"></div>
+        <div class="warn-callout hidden" id="rfRenameWarn"></div>
+
+        <div class="form-group">
+          <label for="rfNote">備註 / 注意事項（選填）</label>
+          <input type="text" id="rfNote" placeholder="例如：週六不收費、智慧柱不開單、汽車計次..." />
+          <div class="quick-chips">
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="週六不收費">＋ 週六不收費</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="週日收費">＋ 週日收費</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="智慧柱不開單">＋ 智慧柱不開單</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="不開立空車單">＋ 不開立空車單</button>
+            <button type="button" class="chip-insert" data-target="rfNote" data-text="汽車計次">＋ 汽車計次</button>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <div class="form-error hidden" id="rfSaveError" role="alert"></div>
+          <button type="button" class="btn btn-secondary" id="btnCancelRoadDrawer">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveRoad">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- 抽屜：新增 / 編輯班別（支援平日 / 週六 / 週日） -->
+  <!-- ================================================================== -->
+  <div class="drawer-backdrop hidden" id="shiftDrawerBackdrop">
+    <div class="drawer drawer-wide" role="dialog" aria-modal="true" aria-labelledby="shiftDrawerTitle">
+      <div class="drawer-header">
+        <div>
+          <h3 id="shiftDrawerTitle">新增班別</h3>
+          <span class="drawer-sub">儲存後同事也會看到</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseShiftDrawer" aria-label="關閉">✕</button>
+      </div>
+      <form id="shiftForm" class="drawer-body">
+        <input type="hidden" id="shiftFormId" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="sfDayType">日別 <span class="req">*</span></label>
+            <select id="sfDayType">
+              <option value="平日">平日（一～五）</option>
+              <option value="週六">週六</option>
+              <option value="週日">週日（星期日）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sfName">班別代號 <span class="req">*</span></label>
+            <input type="text" id="sfName" placeholder="例如：A1++、週六 A1、週日 A1" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="sfNote">班別備註（選填）</label>
+          <input type="text" id="sfNote" placeholder="例如：交接或特殊收費提醒..." />
+        </div>
+
+        <div class="editor-mode-bar">
+          <label>包含路段</label>
+          <div class="segmented segmented-xs" id="shiftEditorModeTabs">
+            <button type="button" class="seg-btn active" data-mode="visual">搜尋點選路段</button>
+            <button type="button" class="seg-btn" data-mode="text">文字編輯</button>
+          </div>
+        </div>
+
+        <!-- 視覺化點選 -->
+        <div id="shiftVisualEditor" class="visual-editor">
+          <div class="road-picker-wrap">
+            <input
+              type="text"
+              id="routeRoadPickerInput"
+              placeholder="搜尋路名或代號（如 4055Z00），點擊加入這個班別..."
+              autocomplete="off"
+            />
+            <div class="picker-dropdown hidden" id="routeRoadPickerDropdown"></div>
+          </div>
+          <div class="visual-stops-list" id="visualStopsList"></div>
+        </div>
+
+        <!-- 純文字貼上 -->
+        <div id="shiftTextEditor" class="text-editor hidden">
+          <textarea
+            id="sfRouteText"
+            rows="6"
+            placeholder="以 + 號或換行分隔路段，例如：&#10;寧波西街Z+湖口街+南昌路一段"
+          ></textarea>
+          <div class="live-preview-box">
+            <div class="live-preview-title">即時路段代號配對預覽</div>
+            <div class="live-preview-list" id="sfLivePreview"></div>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <div class="form-error hidden" id="sfSaveError" role="alert"></div>
+          <button type="button" class="btn btn-secondary" id="btnCancelShiftDrawer">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveShift">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 雲端連線設定彈窗 -->
+  <div class="modal-backdrop hidden" id="settingsModalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle">連線設定</h3>
+        <button type="button" class="close-btn" id="btnCloseSettingsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="cfgGasUrl">GAS 網頁應用程式網址（<code>/exec</code>）</label>
+          <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="cfgOperator">你的名字（會記在修改紀錄）</label>
+            <input type="text" id="cfgOperator" placeholder="例如：Miles、小王（留空記為網頁端）" />
+          </div>
+          <div class="form-group">
+            <label for="cfgApiKey">內部口令（選填）</label>
+            <input type="password" id="cfgApiKey" placeholder="未設定請留空" />
+          </div>
+        </div>
+        <label class="remember-row"><input type="checkbox" id="cfgRemember" checked /> 在這台電腦記住連線（公用電腦請取消勾選，關掉分頁就會清除）</label>
+        <div class="modal-actions modal-actions-split">
+          <button type="button" class="btn btn-danger-soft btn-sm" id="btnLogoutDevice">登出此電腦</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyInviteLink">複製同事快速連線連結</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings">儲存並連線</button>
+          </div>
+        </div>
+        <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。<strong>連結裡含有口令</strong>，請只私下傳給同事，不要貼到群組或公開的地方。</small>
+        <div class="test-result hidden" id="settingsTestResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 異動紀錄彈窗（點右上角 才載入，零干擾主查詢畫面） -->
+  <div class="modal-backdrop hidden" id="logsModalBackdrop">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="logsModalTitle">最近異動紀錄</h3>
+          <span class="drawer-sub">自動記錄網頁端的新增、修改與刪除（保留最新 300 筆）</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseLogsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body logs-modal-body">
+        <div class="logs-toolbar">
+          <div class="segmented segmented-xs" id="logsOpFilter">
+            <button type="button" class="seg-btn active" data-val="all">全部</button>
+            <button type="button" class="seg-btn" data-val="新增">新增</button>
+            <button type="button" class="seg-btn" data-val="修改">修改</button>
+            <button type="button" class="seg-btn" data-val="刪除">刪除</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnRefreshLogs">重新整理</button>
+        </div>
+        <div class="logs-list" id="logsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刪除確認彈窗 -->
+  <div class="modal-backdrop hidden" id="confirmModalBackdrop">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">確認刪除</h3>
+        <button type="button" class="close-btn" id="btnCloseConfirmModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMsg"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelConfirm">取消</button>
+          <button type="button" class="btn btn-danger" id="btnDoConfirm">確認刪除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 回頂部懸浮按鈕 -->
+  <button type="button" class="back-to-top hidden" id="btnBackToTop" title="回到頂部" aria-label="回到頂部">↑</button>
+
+  <!-- Toast 通知 -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="./demo-data.js?v=20261228c"></script>
+  <script src="./config.js?v=20261228c"></script>
+  <script src="./app.js?v=20261228c"></script>
+</body>
+</html>
