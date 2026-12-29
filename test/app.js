@@ -325,12 +325,18 @@
     const notes = [];
     let regionPrefix = '';
     let link = '';
+    let range = '';
 
     if (text.includes('週六不收費')) notes.push('週六不收費');
 
     text = text.replace(/【([^】]+)】/g, function (m, inner) {
       if (LINK_KINDS.includes(inner.trim())) {
         link = inner.trim();
+        return '';
+      }
+      const rg = inner.match(/^起訖[：:]\s*([\s\S]*)$/); // 本班起訖，例如【起訖：民族西路～昌吉街】
+      if (rg) {
+        range = rg[1].trim();
         return '';
       }
       if (REGION_TAGS.includes(inner)) {
@@ -354,11 +360,13 @@
       text = text.replace(/不開立空車單/g, '');
     }
 
+    const parts = splitStopNote(Array.from(new Set(notes)).join('・'));
     return {
       regionPrefix: regionPrefix,
       link: link,
       cleanName: text.trim(),
-      note: Array.from(new Set(notes)).join('・')
+      range: range || parts.range,
+      note: parts.rest.join('・')
     };
   }
 
@@ -384,7 +392,7 @@
     return map;
   }
 
-  // 「本班範圍／備註」裡，像「民族西路～昌吉街」的當作本班跑的範圍，其餘是備註
+  // 舊資料把範圍和備註寫在同一格：像「民族西路～昌吉街」的當作本班起訖，其餘是注意事項
   function splitStopNote(note) {
     const range = [];
     const rest = [];
@@ -531,6 +539,7 @@
           s.parsedItems.push({
             cleanName: expName,
             note: info.note,
+            range: info.range,
             link: info.link,
             matchedRoads: matches
           });
@@ -545,10 +554,9 @@
             } else {
               if (!r.weekdayShifts.some(function (x) { return x.id === s.id; })) r.weekdayShifts.push(entry);
             }
-            const own = splitStopNote(info.note);
-            const part = [info.link, own.range].filter(Boolean).join(' '); // 例如「後接 敦煌路～民族西路」，只屬於這個班別
+            const part = [info.link, info.range].filter(Boolean).join(' '); // 例如「後接 敦煌路～民族西路」，只屬於這個班別
             if (part && !r.shiftNotes.some(function (x) { return x.id === s.id && x.note === part; })) r.shiftNotes.push({ id: s.id, name: s.name, note: part });
-            own.rest.forEach(function (n) {
+            info.note.split('・').filter(Boolean).forEach(function (n) {
               if (!r.shiftNotes.some(function (x) { return x.id === s.id && x.note === n; })) r.shiftNotes.push({ id: s.id, name: s.name, note: n });
               if (!r.derivedNotes.includes(n)) r.derivedNotes.push(n);
             });
@@ -1799,13 +1807,12 @@
 
     const stopsHtml = shown.map(function (item) {
       const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
-      const own = splitStopNote(item.note);
-      const noteTag = own.rest.length ? '<span class="inline-note">' + escapeHtml(own.rest.join('・')) + '</span>' : '';
+      const noteTag = item.note ? '<span class="inline-note">' + escapeHtml(item.note) + '</span>' : '';
       if (item.matchedRoads.length === 0) {
         return (
           areaHead(item) +
           '<div class="stop ' + (isHl ? 'highlight-stop' : '') + '">' +
-            '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div>' + (own.range ? '<div class="road-info-line"><span class="ri-range own"><b>本班</b>' + escapeHtml(own.range) + '</span></div>' : '') + '</div>' +
+            '<div class="stop-body"><div class="stop-name-line"><strong>' + escapeHtml(item.cleanName) + '</strong>' + noteTag + '</div>' + (item.range ? '<div class="road-info-line"><span class="ri-range own"><b>本班</b>' + escapeHtml(item.range) + '</span></div>' : '') + '</div>' +
             '<div class="stop-codes"><span class="unmatched-tag">未對照代號</span></div>' +
           '</div>'
         );
@@ -1825,7 +1832,7 @@
               noteTag +
             '</div>' +
             '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
-            roadInfoLine(r, 'road-info-line', own.range) +
+            roadInfoLine(r, 'road-info-line', item.range) +
           '</div>' +
           '<div class="stop-codes">' + codesHtml + (state.editMode ? item.matchedRoads.map(editRoadBtn).join('') : '') + '</div>' +
         '</div>'
@@ -1983,7 +1990,7 @@
       if (allLinked.length > 0) {
         const labels = allLinked.map(function (s) { return s.dayType + ' ' + s.name; }).join('、');
         linkedBox.innerHTML = '<strong>這條路有 ' + allLinked.length + ' 個班別在用，改了會一起變</strong>' + escapeHtml(labels) +
-          (allLinked.length > 1 ? '<br>只有其中一班跑部分路段時，請改填該班別的「本班範圍／備註」，不要改這裡的起訖。' : '');
+          (allLinked.length > 1 ? '<br>只有其中一班跑部分路段時，請改填該班別的「本班起訖」，不要改這裡的起訖。' : '');
         linkedBox.classList.remove('hidden');
       } else {
         linkedBox.classList.add('hidden');
@@ -2118,7 +2125,7 @@
       if (!t) return;
       const info = extractRoadItemInfo(t);
       if (!info.cleanName) return;
-      stops.push({ regionPrefix: info.regionPrefix, name: info.cleanName, note: info.note, link: info.link });
+      stops.push({ regionPrefix: info.regionPrefix, name: info.cleanName, note: info.note, range: info.range, link: info.link });
     });
     return stops;
   }
@@ -2129,6 +2136,8 @@
       .map(function (st) {
         let out = (st.regionPrefix || '') + st.name.trim();
         if (st.link) out += '【' + st.link + '】';
+        const range = String(st.range || '').replace(/[【】]/g, '').trim();
+        if (range) out += '【起訖：' + range + '】';
         const note = String(st.note || '').replace(/[【】]/g, '').trim();
         if (note) out += '【' + note + '】';
         return out;
@@ -2209,7 +2218,7 @@
     document.querySelectorAll('#visualStopsList .visual-stop-row').forEach(function (row) {
       const st = state.visualStops[Number(row.dataset.stopIdx)];
       const twice = st && key(st) && state.visualStops.filter(function (x) { return key(x) === key(st); }).length > 1;
-      row.querySelector('.stop-dup').classList.toggle('hidden', !(twice && !splitStopNote(st.note).range));
+      row.querySelector('.stop-dup').classList.toggle('hidden', !(twice && !String(st.range || '').trim()));
     });
   }
   function renderVisualStops() {
@@ -2250,9 +2259,12 @@
           '<div class="stop-link" role="group" aria-label="前接或後接">' + LINK_KINDS.map(function (k) {
             return '<button type="button" data-stop-link="' + k + '" class="' + (st.link === k ? 'on' : '') + '" aria-pressed="' + (st.link === k) + '">' + k + '</button>';
           }).join('') + '</div>' +
-          '<label class="stop-note-field"><span>本班範圍／備註</span>' +
-            '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="只有本班適用，例如：民族西路～昌吉街" /></label>' +
-          '<div class="stop-dup hidden" role="status">這條路在本班出現不只一次，請填各自的範圍，例如「民族西路～昌吉街」。</div>' +
+          '<label class="stop-note-field"><span>本班起訖</span>' +
+            '<input type="text" class="stop-note-input" data-stop-range-idx="' + idx + '" value="' + escapeHtml(st.range || '') + '" placeholder="' +
+            escapeHtml(roads.length === 1 && roadInfo(roads[0]).range ? '照路段：' + roadInfo(roads[0]).range : '和路段不同時才填，例如：民族西路～昌吉街') + '" /></label>' +
+          '<div class="stop-dup hidden" role="status">這條路在本班出現不只一次，請各自填本班起訖，例如「民族西路～昌吉街」。</div>' +
+          '<label class="stop-note-field"><span>本班注意事項</span>' +
+            '<input type="text" class="stop-note-input" data-stop-note-idx="' + idx + '" value="' + escapeHtml(st.note || '') + '" placeholder="例如：不開立空車單" /></label>' +
         '</div>'
       );
     }).join('');
@@ -2825,7 +2837,7 @@
           (s.parsedItems || []).forEach(function (item, idx) {
             const code = item.matchedRoads.length ? item.matchedRoads.map(function (r) { return r.code; }).join('/') : '未對照';
             const veh = item.matchedRoads.length ? '（' + item.matchedRoads[0].vehicleLabel + '）' : '';
-            const note = (item.link ? ' 〔' + item.link + '〕' : '') + (item.note ? ' ※' + item.note : '');
+            const note = (item.link ? ' 〔' + item.link + '〕' : '') + (item.range ? ' ' + item.range : '') + (item.note ? ' ※' + item.note : '');
             lines.push((idx + 1) + '. ' + item.cleanName + ' [' + code + ']' + veh + note);
           });
           copyText(lines.join('\n'), '班別路線');
@@ -2996,7 +3008,8 @@
     const vList = document.getElementById('visualStopsList');
     vList.addEventListener('input', function (e) {
       if (e.target.dataset.stopNameIdx != null) state.visualStops[Number(e.target.dataset.stopNameIdx)].name = e.target.value;
-      if (e.target.dataset.stopNoteIdx != null) { state.visualStops[Number(e.target.dataset.stopNoteIdx)].note = e.target.value; refreshDupHints(); }
+      if (e.target.dataset.stopNoteIdx != null) state.visualStops[Number(e.target.dataset.stopNoteIdx)].note = e.target.value;
+      if (e.target.dataset.stopRangeIdx != null) { state.visualStops[Number(e.target.dataset.stopRangeIdx)].range = e.target.value; refreshDupHints(); }
     });
     vList.addEventListener('change', function (e) { if (e.target.dataset.stopNameIdx != null) renderVisualStops(); });
     vList.addEventListener('click', function (e) {
