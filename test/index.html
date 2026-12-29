@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M7 9.5L13 7l6 2.5L25 7v15.5L19 25l-6-2.5L7 25V9.5z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='13' y1='7' x2='13' y2='22.5' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='19' y1='9.5' x2='19' y2='25' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&amp;text=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-%2B()&amp;display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261229h" />
+  <link rel="stylesheet" href="./styles.css?v=20261229j" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -118,7 +118,7 @@
               <input
                 type="text"
                 id="roadSearchInput"
-                placeholder="代號、路名、班別或地區"
+                placeholder="路名、代號、班別或地區"
                 autocomplete="off"
                 enterkeyhint="search"
               />
@@ -152,7 +152,7 @@
           <div class="idle-search-panel hidden" id="roadIdlePanel">
             <div class="idle-main">
               <div class="idle-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
-              <h2>輸入代號、路名或班別開始查詢</h2>
+              <h2>輸入路名、代號或班別開始查詢</h2>
               <p>點任一結果即可看到完整資訊；點代號可直接複製。</p>
             </div>
 
@@ -286,6 +286,11 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label for="rfName">路段名稱 <span class="req">*</span></label>
+          <input type="text" id="rfName" placeholder="例如：寧波西街Z" required />
+        </div>
+
         <div class="form-row-2">
           <div class="form-group">
             <label for="rfCode">路段代號 <span class="req">*</span></label>
@@ -304,11 +309,6 @@
 
         <!-- 重複代號即時防呆提醒 -->
         <div class="warn-callout hidden" id="rfDupCodeWarn"></div>
-
-        <div class="form-group">
-          <label for="rfName">路段名稱 <span class="req">*</span></label>
-          <input type="text" id="rfName" placeholder="例如：寧波西街Z" required />
-        </div>
 
         <!-- 目前關聯班別顯示 & 改路名連動提醒 -->
         <div class="info-callout hidden" id="rfLinkedShiftsBox"></div>
@@ -541,8 +541,8 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261229h"></script>
-  <script src="./official-rates.js?v=20261229h"></script>
-  <script src="./app.js?v=20261229h"></script>
+  <script src="./config.js?v=20261229j"></script>
+  <script src="./official-rates.js?v=20261229j"></script>
+  <script src="./app.js?v=20261229j"></script>
 </body>
 </html>

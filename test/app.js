@@ -1205,11 +1205,14 @@
     const ctx = makeRoadQueryContext(q);
     const filtered = state.roads.filter(function (r) { return roadMatches(r, ctx, false); });
     if (q) {
-      filtered.sort(function (a, b) {
-        const aExact = a.normCode === normCodeQ ? 1 : 0;
-        const bExact = b.normCode === normCodeQ ? 1 : 0;
-        return bExact - aExact;
-      });
+      // 路名最優先：完全相同 → 開頭相同 → 包含；代號完全相同也排最前；其餘（地區、備註、班別）在後
+      const rank = function (r) {
+        if (r.normCode === normCodeQ || (normQ && r.normName === normQ)) return 0;
+        if (normQ && r.normName.indexOf(normQ) === 0) return 1;
+        if (normQ && r.normName.includes(normQ)) return 2;
+        return 3;
+      };
+      filtered.sort(function (a, b) { return rank(a) - rank(b); });
     }
 
     document.getElementById('roadCountText').innerHTML = '找到 <strong>' + filtered.length + '</strong> 筆路段';
@@ -1239,11 +1242,14 @@
         : '';
       return (
         '<div class="row road-row' + (r.id === selectedId ? ' selected' : '') + '" data-open-road="' + escapeHtml(r.id) + '" role="button" tabindex="0">' +
-          '<button type="button" class="code-pill" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
-            codeHtml(r.code, q) + '<span class="copy-icon">' + icon('copy') + '</span>' +
-          '</button>' +
           '<div class="row-main">' +
             '<div class="row-title">' + highlightText(r.name, q) + '</div>' +
+            '<div class="row-sub">' +
+              '<button type="button" class="code-pill code-pill-sm" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
+                codeHtml(r.code, q) + '<span class="copy-icon">' + icon('copy') + '</span>' +
+              '</button>' +
+              '<div class="row-days">' + dayDots + '</div>' +
+            '</div>' +
             '<div class="row-meta">' +
               '<span>' + icon('pin') + ' ' + highlightText(r.zoneName || '未分類', q) + '</span>' +
               '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
@@ -1251,7 +1257,6 @@
             roadInfoLine(r, 'road-info-line') +
             note +
           '</div>' +
-          '<div class="row-days">' + dayDots + '</div>' +
           CHEVRON +
         '</div>'
       );
@@ -1596,10 +1601,10 @@
 
     return (
       '<div class="detail-hero">' +
-        '<button type="button" class="code-pill code-pill-lg" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
-          codeHtml(r.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>' +
-        '<h2 class="detail-title">' + escapeHtml(r.name) + '</h2>' +
+        '<h2 class="detail-title detail-road-name">' + escapeHtml(r.name) + '</h2>' +
         '<div class="detail-facts">' +
+          '<button type="button" class="code-pill code-pill-sm" data-copy-code="' + escapeHtml(r.code) + '" title="點擊複製路段代號">' +
+            codeHtml(r.code) + '<span class="copy-icon">' + icon('copy') + '</span></button>' +
           '<span>' + icon('pin') + ' ' + escapeHtml(r.zoneName || '未分類') + (r.zoneCode ? ' <code class="zone-code">' + escapeHtml(r.zoneCode) + '</code>' : '') + '</span>' +
           '<span class="veh-text ' + vehicleClass(r.vehicleLabel) + '">' + vehicleIcon(r.vehicleLabel) + ' ' + escapeHtml(r.vehicleLabel) + '</span>' +
         '</div>' +
@@ -1825,7 +1830,7 @@
     document.getElementById('rfRenameWarn').classList.add('hidden');
 
     document.getElementById('roadDrawerBackdrop').classList.remove('hidden');
-    setTimeout(function () { document.getElementById(isEdit ? 'rfName' : 'rfCode').focus(); }, 60);
+    setTimeout(function () { document.getElementById('rfName').focus(); }, 60);
   }
 
   function flushPendingRemoteSync() {

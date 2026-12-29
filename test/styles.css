@@ -3703,3 +3703,9 @@ textarea {
 .days-pick button.on { background: var(--bg-header); border-color: var(--bg-header); color: #fff; }
 .days-pick button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
 .days-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--text-sub); }
+
+/* 路名優先：路名放大在最前，代號縮小在後 */
+.road-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main chev"; }
+.road-row .row-title { font-size: 19px; line-height: 1.35; }
+.row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px 0; }
+.detail-road-name { font-size: 26px; line-height: 1.3; }
