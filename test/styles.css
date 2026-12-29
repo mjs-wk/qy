@@ -3789,23 +3789,29 @@ html { background: var(--bg-page); }
 
 /* 前接／後接 */
 .link-edit { display: grid; gap: 12px; padding: 12px; border-radius: 10px; background: var(--bg-page); }
-.link-list { display: grid; gap: 8px; }
-.link-row { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 15px; }
+.link-list { display: grid; gap: 10px; }
+.link-row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 8px; align-items: start; font-size: 15px; }
+.link-row > b, .link-empty { line-height: 38px; }
 .link-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.link-meta { font-weight: 700; margin-right: 2px; }
 .link-empty { color: var(--text-muted); }
 .link-chip { display: inline-flex; align-items: center; padding-left: 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); font-size: 14.5px; font-weight: 700; }
+.link-chip.old { background: transparent; border-style: dashed; }
 .link-chip.miss { color: #a61f2b; }
 .link-chip button { width: 36px; height: 36px; border: 0; background: none; color: var(--text-sub); font: inherit; cursor: pointer; }
-.link-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: var(--bg-card); }
-.link-tabs button { min-height: 42px; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.link-tabs button.on { background: var(--bg-header); color: #fff; }
-.link-tabs button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: -3px; }
-.link-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.link-edit-row label { display: block; margin: 0; min-width: 0; }
-.link-edit-row label > span { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
-.link-edit input { width: 100%; min-height: 42px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 15px; }
-.link-none { padding: 12px; font-size: 14px; color: var(--text-sub); }
+.link-toggle { min-height: 38px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--primary); font: inherit; font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.link-toggle.on { background: var(--bg-header); border-color: var(--bg-header); color: #fff; }
+.link-picker { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.link-tip { margin: 0; font-size: 14.5px; color: var(--text-sub); }
+.link-tip b { color: var(--text-main); }
+.link-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.link-filter button, .link-roads button { min-height: 38px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.link-filter button.on { background: var(--bg-header); border-color: var(--bg-header); color: #fff; }
+.link-filter-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.link-filter-row input { flex: 1 1 150px; min-width: 0; min-height: 38px; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-card); color: var(--text-main); font: inherit; font-size: 15px; }
+.link-roads { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; max-height: 300px; overflow-y: auto; }
+.link-roads button.on { background: var(--sign); border-color: #b98700; color: #19202c; font-weight: 800; }
+.link-roads p { margin: 8px 0; font-size: 14.5px; color: var(--text-sub); }
+.link-edit button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
 .note-line + .note-line { margin-top: 6px; }
 .note-road { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .note-road:hover { text-decoration: underline; }

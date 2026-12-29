@@ -2157,7 +2157,9 @@
     state.editShiftTags = parsedNote.tags;
     state.editLinks = {};
     LINK_KINDS.forEach(function (k) { state.editLinks[k] = parsedNote.links[k] || { time: '', shift: '', roads: [] }; });
-    state.linkKind = !parsedNote.links['前接'] && parsedNote.links['後接'] ? '後接' : '前接';
+    state.linkOpen = null;
+    state.linkZone = '';
+    state.linkVehicle = 'all';
     renderLinkEditor();
     document.getElementById('sfRouteText').value = isEdit ? (shift.routeContent || '') : '';
     state.editingShiftSnapshot = isEdit ? [
@@ -2179,90 +2181,117 @@
     state.shiftFormStart = editFormState('shift');
   }
 
-  // ---- 前接／後接編輯：同一區塊，切換要加到哪一邊 ----
+  // ---- 前接／後接編輯：列出本區路段，點選加入 ----
+  function linkZoneNow() {
+    if (state.linkZone) return state.linkZone;
+    // 預設用這個班別路段最多的地區
+    const normMap = buildNormRoadMap();
+    const count = {};
+    (state.visualStops || []).forEach(function (st) {
+      const r = matchRoadByName(st.name, normMap, (st.regionPrefix || '').replace(/[【】]/g, '').replace('地區', ''))[0];
+      if (r && r.zoneName) count[r.zoneName] = (count[r.zoneName] || 0) + 1;
+    });
+    const best = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; })[0];
+    return best || (state.zones[0] ? state.zones[0].name : '');
+  }
   function renderLinkSummary() {
     const normMap = buildNormRoadMap();
     document.querySelector('#sfLinks .link-list').innerHTML = LINK_KINDS.map(function (kind) {
       const l = state.editLinks[kind];
-      const meta = [l.time, l.shift].filter(Boolean).join(' ');
+      const open = state.linkOpen === kind;
+      // 舊資料裡的時間、班別保留顯示，可以刪除
+      const meta = ['time', 'shift'].filter(function (k) { return l[k]; }).map(function (k) {
+        return '<span class="link-chip old">' + escapeHtml(l[k]) + '<button type="button" data-link-meta="' + k + '" aria-label="移除 ' + escapeHtml(l[k]) + '">✕</button></span>';
+      }).join('');
       const chips = l.roads.map(function (x, i) {
         const ok = matchLinkRoad(x, normMap);
         return '<span class="link-chip' + (ok ? '' : ' miss') + '">' + escapeHtml(x.name) + (ok ? '' : '（對不到代號）') +
           '<button type="button" data-link-del="' + i + '" aria-label="移除 ' + escapeHtml(x.name) + '">✕</button></span>';
       }).join('');
-      return '<div class="link-row" data-link-kind="' + kind + '"><b>' + kind + '</b><div class="link-chips">' +
-        (meta ? '<span class="link-meta">' + escapeHtml(meta) + '</span>' : '') + chips +
-        (meta || chips ? '' : '<span class="link-empty">沒有</span>') + '</div></div>';
+      return '<div class="link-row" data-link-kind="' + kind + '"><b>' + kind + '</b>' +
+        '<div class="link-chips">' + (meta + chips || '<span class="link-empty">沒有</span>') + '</div>' +
+        '<button type="button" class="link-toggle' + (open ? ' on' : '') + '" data-link-open="' + kind + '" aria-expanded="' + open + '">' + (open ? '完成' : '選路段') + '</button></div>';
     }).join('');
   }
+  function renderLinkRoads() {
+    const box = document.querySelector('#sfLinks .link-roads');
+    if (!box) return;
+    const normMap = buildNormRoadMap();
+    const picked = state.editLinks[state.linkOpen].roads.map(function (x) { return matchLinkRoad(x, normMap); });
+    const zone = linkZoneNow();
+    const q = normalizeText(document.querySelector('#sfLinks [data-link-search]').value);
+    const seen = {};
+    const list = state.roads.filter(function (r) {
+      if ((r.zoneName || '未分類') !== zone) return false;
+      if (state.linkVehicle !== 'all' && r.vehicleLabel !== state.linkVehicle && r.vehicleLabel !== '汽機車共用') return false;
+      if (q && !r.normName.includes(q) && !r.normCode.includes(normalizeCode(q))) return false;
+      if (seen[r.normName]) return false;
+      seen[r.normName] = true;
+      return true;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }); });
+    box.innerHTML = list.map(function (r) {
+      const on = picked.some(function (x) { return x && x.normName === r.normName && x.zoneName === r.zoneName; });
+      return '<button type="button" data-link-pick="' + escapeHtml(r.id) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + escapeHtml(r.name) + '</button>';
+    }).join('') || '<p>這一區沒有符合的路段</p>';
+  }
   function renderLinkEditor() {
-    const kind = state.linkKind;
-    const l = state.editLinks[kind];
-    document.getElementById('sfLinks').innerHTML = '<div class="link-edit">' +
-      '<div class="link-list"></div>' +
-      '<div class="link-tabs" role="group" aria-label="要編輯前接還是後接">' + LINK_KINDS.map(function (k) {
-        return '<button type="button" data-link-tab="' + k + '" class="' + (k === kind ? 'on' : '') + '" aria-pressed="' + (k === kind) + '">編輯' + k + '</button>';
-      }).join('') + '</div>' +
-      '<div class="road-picker-wrap"><input type="text" class="road-picker-input" data-link-search autocomplete="off" placeholder="搜尋路名或代號，加到' + kind + '" aria-label="搜尋' + kind + '路段" />' +
-        '<div class="picker-dropdown hidden" data-link-results></div></div>' +
-      '<div class="link-edit-row">' +
-        '<label><span>' + kind + '時間（選填）</span><input type="time" data-link-time value="' + escapeHtml(l.time) + '" /></label>' +
-        '<label><span>' + kind + '哪一班（選填）</span><input type="text" data-link-shift maxlength="20" placeholder="例如：A10" value="' + escapeHtml(l.shift) + '" /></label>' +
-      '</div></div>';
+    const kind = state.linkOpen;
+    const zone = kind ? linkZoneNow() : '';
+    const seg = function (attr, val, label, now) {
+      return '<button type="button" ' + attr + '="' + escapeHtml(val) + '" class="' + (val === now ? 'on' : '') + '" aria-pressed="' + (val === now) + '">' + escapeHtml(label) + '</button>';
+    };
+    document.getElementById('sfLinks').innerHTML = '<div class="link-edit"><div class="link-list"></div>' + (kind ?
+      '<div class="link-picker"><p class="link-tip">點路名加到<b>' + kind + '</b>，再點一次取消</p>' +
+        '<div class="link-filter" role="group" aria-label="地區">' + state.zones.map(function (z) { return seg('data-link-zone', z.name, z.name, zone); }).join('') + '</div>' +
+        '<div class="link-filter-row"><div class="link-filter" role="group" aria-label="車種">' + [['all', '全部'], ['汽車', '汽車'], ['機車', '機車']].map(function (v) { return seg('data-link-vehicle', v[0], v[1], state.linkVehicle); }).join('') + '</div>' +
+        '<input type="text" data-link-search autocomplete="off" placeholder="篩選路名（可不填）" aria-label="篩選路名" /></div>' +
+        '<div class="link-roads"></div></div>' : '') + '</div>';
     renderLinkSummary();
+    renderLinkRoads();
   }
-  function addLinkRoad(kind, r) {
-    const roads = state.editLinks[kind].roads;
-    const region = REGION_TAGS.includes(r.zoneName) ? r.zoneName : '';
-    if (!roads.some(function (x) { return x.name === r.name && (x.region || region) === region; })) roads.push({ name: r.name, region: region });
-    renderLinkEditor();
-    document.querySelector('#sfLinks [data-link-search]').focus();
-  }
-  function searchLinkRoads(q) {
-    const nq = normalizeText(q);
-    const ncq = normalizeCode(q);
-    if (!nq) return [];
-    return state.roads.filter(function (r) { return r.normName.includes(nq) || r.normCode.includes(ncq); })
-      .sort(function (a, b) { return (b.normName.indexOf(nq) === 0) - (a.normName.indexOf(nq) === 0); }).slice(0, 12);
+  function toggleLinkRoad(r) {
+    const normMap = buildNormRoadMap();
+    const l = state.editLinks[state.linkOpen];
+    const at = l.roads.findIndex(function (x) {
+      const m = matchLinkRoad(x, normMap);
+      return m && m.normName === r.normName && m.zoneName === r.zoneName;
+    });
+    if (at !== -1) l.roads.splice(at, 1);
+    else l.roads.push({ name: r.name, region: REGION_TAGS.includes(r.zoneName) ? r.zoneName : '' });
   }
   function bindLinkEditor() {
     const box = document.getElementById('sfLinks');
     box.addEventListener('click', function (e) {
-      const tab = e.target.closest('[data-link-tab]');
-      const del = e.target.closest('[data-link-del]');
-      const pick = e.target.closest('[data-link-pick]');
-      if (tab) {
-        state.linkKind = tab.dataset.linkTab;
+      const b = e.target.closest('button');
+      if (!b) return;
+      const d = b.dataset;
+      if (d.linkOpen) {
+        state.linkOpen = state.linkOpen === d.linkOpen ? null : d.linkOpen;
         renderLinkEditor();
-        box.querySelector('[data-link-tab="' + state.linkKind + '"]').focus();
-      } else if (del) {
-        state.editLinks[del.closest('[data-link-kind]').dataset.linkKind].roads.splice(Number(del.dataset.linkDel), 1);
+        box.querySelector('[data-link-open="' + d.linkOpen + '"]').focus();
+      } else if (d.linkZone) {
+        state.linkZone = d.linkZone;
+        renderLinkEditor();
+      } else if (d.linkVehicle) {
+        state.linkVehicle = d.linkVehicle;
+        renderLinkEditor();
+      } else if (d.linkPick) {
+        const r = state.roads.find(function (x) { return x.id === d.linkPick; });
+        if (!r) return;
+        toggleLinkRoad(r);
+        const on = b.classList.toggle('on');
+        b.setAttribute('aria-pressed', String(on));
         renderLinkSummary();
-      } else if (pick) {
-        const r = state.roads.find(function (x) { return x.id === pick.dataset.linkPick; });
-        if (r) addLinkRoad(state.linkKind, r);
+      } else if (d.linkDel !== undefined || d.linkMeta) {
+        const l = state.editLinks[b.closest('[data-link-kind]').dataset.linkKind];
+        if (d.linkMeta) l[d.linkMeta] = ''; else l.roads.splice(Number(d.linkDel), 1);
+        renderLinkSummary();
+        renderLinkRoads();
       }
     });
-    box.addEventListener('input', function (e) {
-      const el = e.target;
-      const l = state.editLinks[state.linkKind];
-      if (el.matches('[data-link-time]')) { l.time = el.value; renderLinkSummary(); }
-      else if (el.matches('[data-link-shift]')) { l.shift = el.value.replace(/[【】；;]/g, '').trim(); renderLinkSummary(); }
-      else if (el.matches('[data-link-search]')) {
-        const dd = box.querySelector('[data-link-results]');
-        const hits = searchLinkRoads(el.value);
-        dd.classList.toggle('hidden', !el.value.trim());
-        dd.innerHTML = hits.length ? hits.map(function (r) {
-          return '<button type="button" class="picker-option" data-link-pick="' + escapeHtml(r.id) + '"><strong>' + escapeHtml(r.name) + '</strong>' +
-            '<span class="picker-meta"><code>' + codeHtml(r.code) + '</code><span>' + escapeHtml(r.zoneName) + '</span></span></button>';
-        }).join('') : '<div class="link-none">路段總表裡找不到「' + escapeHtml(el.value.trim()) + '」</div>';
-      }
-    });
+    box.addEventListener('input', renderLinkRoads);
     box.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' || e.target.tagName === 'BUTTON') return;
-      e.preventDefault(); // 不要送出整張表單
-      const first = e.target.matches('[data-link-search]') && box.querySelector('[data-link-pick]');
-      if (first) first.click();
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); // 不要送出整張表單
     });
   }
 
