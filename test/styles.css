@@ -3796,3 +3796,10 @@ html { background: var(--bg-page); }
 .stop-link button:focus-visible { outline: 3px solid var(--primary-border); outline-offset: 1px; }
 
 .visual-stops-list { max-height: none; overflow: visible; }
+
+/* 標題深淺平衡：地區用看得清楚的米褐色，前接／後接用亮黃色 */
+.stop-area { background: #d8ccb2; border-left: 5px solid #19202c; color: #19202c; font-size: 15px; }
+.stop-area span { color: #353c49; font-weight: 700; }
+.stop-area.link { background: var(--sign); color: #19202c; }
+.stop-area.link span { color: #19202c; }
+.stop-link button.on { background: var(--sign); border-color: #b98700; color: #19202c; }
