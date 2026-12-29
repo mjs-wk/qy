@@ -1375,16 +1375,54 @@
   function openDetail(type, id) {
     state.detail = { type: type, id: id };
     renderDetail();
-    document.getElementById('detailBody').scrollTop = 0;
     if (type === 'road') renderRoads(); else renderShifts();
     if (!isWideLayout()) {
       document.body.classList.add('detail-open');
       const pane = document.getElementById('detailPane');
       pane.scrollTop = 0;
+    } else {
+      placeDetailPane(true);
+    }
+  }
+
+  // 電腦版詳情卡片完整展開，不在卡片裡捲動。
+  // 卡片比螢幕高時：往下捲先看完卡片再固定底部，往上捲再回到開頭。
+  let paneTop = 0;
+  let paneLastY = 0;
+  function placeDetailPane(reset) {
+    const pane = document.getElementById('detailPane');
+    const work = pane.closest('.workspace');
+    if (!isWideLayout()) {
+      pane.style.top = '';
+      work.style.minHeight = '';
+      return;
+    }
+    if (reset) {
+      // 從另一頁跳過來時，讓左邊列表捲到選取的那一列；直接點列表的不會移動
+      const list = pane.parentElement.firstElementChild;
+      const row = Array.from(list.querySelectorAll('.row.selected')).find(function (el) { return el.offsetParent; });
+      const box = row && row.getBoundingClientRect();
+      if (box && (box.bottom < 80 || box.top > window.innerHeight - 40)) {
+        window.scrollTo(0, Math.max(0, window.scrollY + box.top - window.innerHeight / 3));
+      } else if (!row && list.getBoundingClientRect().bottom < window.innerHeight / 3) {
+        window.scrollTo(0, 0);
+      }
+    }
+    const y = window.scrollY;
+    const maxTop = document.querySelector('.sticky-chrome').offsetHeight + 16;
+    const minTop = Math.min(maxTop, window.innerHeight - pane.offsetHeight - 16);
+    paneTop = reset ? maxTop : Math.max(minTop, Math.min(maxTop, paneTop - (y - paneLastY)));
+    paneLastY = y;
+    pane.style.top = paneTop + 'px';
+    if (reset) {
+      // 點列表最後面的項目時，頁面留足高度，卡片開頭才不會被推出畫面
+      const need = Math.ceil(maxTop - work.getBoundingClientRect().top + pane.offsetHeight);
+      work.style.minHeight = need > 0 ? need + 'px' : '';
     }
   }
 
   function closeDetail() {
+    document.querySelector('.workspace').style.minHeight = '';
     const hadType = state.detail && state.detail.type;
     state.detail = null;
     state.highlightRoadName = null;
@@ -2362,6 +2400,13 @@
   // 11. 事件綁定
   // =========================================================================
   function bindEvents() {
+    window.addEventListener('scroll', function () { placeDetailPane(false); }, { passive: true });
+    window.addEventListener('resize', function () { placeDetailPane(false); });
+    if (window.ResizeObserver) {
+      const paneSize = new ResizeObserver(function () { placeDetailPane(false); });
+      paneSize.observe(document.getElementById('detailPane'));
+      paneSize.observe(document.querySelector('.sticky-chrome'));
+    }
     document.getElementById('rfDays').addEventListener('click', function (e) {
       const b = e.target.closest('[data-day]');
       if (b) tapFeeDay(Number(b.dataset.day));

@@ -3727,17 +3727,11 @@ html { background: var(--bg-page); }
   * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 }
 
-/* 電腦版詳情：只捲內容，標題與關閉鈕固定；滾動條收進卡片裡，滑過才明顯 */
+/* 電腦版詳情：完整展開，跟著整頁捲動（位置由 placeDetailPane 控制） */
 @media (min-width: 1024px) {
-  .detail-pane { overflow: visible; display: flex; flex-direction: column; }
-  .detail-card:not(.hidden) { display: flex; flex-direction: column; min-height: 0; }
-  .detail-card::before, .detail-head { flex: none; }
+  .detail-pane { overflow: visible; max-height: none; }
   .detail-head { padding-bottom: 6px; }
-  .detail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 18px 16px; }
-  .detail-body::-webkit-scrollbar { width: 10px; }
-  .detail-body::-webkit-scrollbar-thumb { background-color: transparent; }
-  .detail-body:hover::-webkit-scrollbar-thumb { background-color: var(--border-strong); }
-  .detail-body:hover::-webkit-scrollbar-thumb:hover { background-color: var(--text-muted); }
+  .detail-body { padding: 2px 18px 16px; }
   .detail-body .road-info { margin-top: 10px; }
   .detail-body .road-info > div { padding: 7px 0; }
   .detail-body .ri-source { margin: 6px 0 8px; }
@@ -3754,3 +3748,6 @@ html { background: var(--bg-page); }
 .shift-notes li { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.5; }
 .shift-notes b { flex: none; color: var(--text-main); }
 .shift-notes span { min-width: 0; color: #a61f2b; font-weight: 700; }
+
+.stop-area-divider, .stop-area-divider span { margin-left: 0; }
+.stop-area-divider { padding-left: 0; }
